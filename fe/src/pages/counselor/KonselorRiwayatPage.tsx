@@ -31,7 +31,6 @@ import {
   isInPeriod,
   mapAcademicPeriodDto,
   sortPeriods,
-  toISO,
 } from "../../lib/academicPeriods";
 import type { AcademicPeriod } from "../../lib/academicPeriods";
 import { getPublicAcademicPeriods } from "../../features/public/api/publicApi";
@@ -61,6 +60,7 @@ import {
   type CounselorHistoryPeriod as PeriodKey,
 } from "../../features/counselor/history/historySelectors";
 import { counselorApi } from "../../lib/counselorApi";
+import { formatWitaTime, witaDateKey } from "../../lib/witaTime";
 import { SignedConsentViewerModal } from "../../components/consent/SignedConsentViewerModal";
 import CounselorSessionReportPrint from "../../components/reports/CounselorSessionReportPrint";
 import type {
@@ -530,7 +530,7 @@ function SessionDetailView({
 
 export default function KonselorRiwayatPage() {
   const navigate = useNavigate();
-  const today = useMemo(() => toISO(new Date()), []);
+  const today = useMemo(() => witaDateKey(new Date()), []);
   // Periode akademik dari admin (terbit); daftar bawaan hanya dipakai bila API gagal atau kosong.
   const [periods, setPeriods] = useState<AcademicPeriod[]>(() =>
     sortPeriods(DEFAULT_PERIODS.map((p) => ({ ...p }))),
@@ -680,10 +680,11 @@ export default function KonselorRiwayatPage() {
         }
 
         const client = clientMap.get(clientId)!;
-        const startDate = s.starts_at.split("T")[0] || today;
-        const startTime = s.starts_at.includes("T")
-          ? s.starts_at.split("T")[1].slice(0, 5).replace(":", ".")
-          : "10.00";
+        // Tanggal dan jam ditampilkan dalam WITA (starts_at disimpan sebagai timestamp UTC).
+        const startsAt = new Date(s.starts_at);
+        const validStart = !Number.isNaN(startsAt.getTime());
+        const startDate = validStart ? witaDateKey(startsAt) : today;
+        const startTime = validStart ? formatWitaTime(startsAt) : "—";
         const note = noteMap.get(s.id);
 
         client.sessions.push({
