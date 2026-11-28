@@ -5,8 +5,8 @@ import { writeAudit } from "../../lib/audit.js";
 import { cancelActiveBookingsForProfile } from "../bookingClosure.service.js";
 
 const COUNSELOR_UNAVAILABLE_REASON =
-  "Konselor tidak lagi tersedia di SiCARE. Silakan buat booking baru dengan konselor lain.";
-const CLIENT_INACTIVE_REASON = "Akun klien dinonaktifkan sehingga booking dibatalkan otomatis.";
+  "Konselor tidak lagi tersedia di SiCARE. Silakan ajukan permintaan konseling baru dengan konselor lain.";
+const CLIENT_INACTIVE_REASON = "Akun klien dinonaktifkan sehingga permintaan konseling dibatalkan otomatis.";
 
 /**
  * Cancels the active bookings of an account that can no longer take part, so they do not

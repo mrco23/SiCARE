@@ -255,7 +255,7 @@ export const counselorHistoryCredentialController = {
         )
         .in("id", bookingIds);
 
-      if (bError) supabaseError(bError, "Data booking riwayat tidak dapat dibaca.");
+      if (bError) supabaseError(bError, "Data riwayat permintaan konseling tidak dapat dibaca.");
       bookings = bData ?? [];
     }
 
@@ -288,6 +288,24 @@ export const counselorHistoryCredentialController = {
       sessionNotes = nData ?? [];
     }
 
+    // Jawaban formulir permintaan konseling (booking_intakes), hanya booking milik konselor ini
+    // (bookings sudah difilter lewat sesi konselor). Gagal baca tidak menggagalkan riwayat.
+    let intakeAnswers = [];
+    const ownBookingIds = bookings
+      .filter((b) => b.counselor_id === req.auth.user.id)
+      .map((b) => b.id);
+    if (ownBookingIds.length > 0) {
+      const { data: iData, error: iError } = await client
+        .from("booking_intakes")
+        .select("booking_id,answers")
+        .in("booking_id", ownBookingIds);
+      if (iError) {
+        console.warn("Gagal membaca jawaban formulir untuk riwayat konselor:", iError?.message);
+      } else {
+        intakeAnswers = iData ?? [];
+      }
+    }
+
     await writeAudit({
       actorUserId: req.auth.user.id,
       action: "counselor.history.read",
@@ -302,6 +320,7 @@ export const counselorHistoryCredentialController = {
       bookings,
       clients: clientProfiles,
       session_notes: sessionNotes,
+      intake_answers: intakeAnswers,
     });
   },
 };

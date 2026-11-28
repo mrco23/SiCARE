@@ -89,7 +89,7 @@ const ACCESS_CARDS: {
 }[] = [
   {
     to: "/klien/permintaan",
-    title: "Booking Jadwal",
+    title: "Ajukan Jadwal",
     desc: "Atur jadwal konseling sesuai kebutuhan.",
     icon: CalendarPlus,
     highlight: true,
@@ -103,13 +103,13 @@ const ACCESS_CARDS: {
   {
     to: "/klien/aktivitas",
     title: "Aktivitas Saya",
-    desc: "Lihat aktivitas dan booking yang sedang berjalan.",
+    desc: "Lihat aktivitas dan permintaan konseling yang sedang berjalan.",
     icon: Activity,
   },
   {
     to: "/klien/riwayat",
     title: "Riwayat",
-    desc: "Lihat riwayat konseling dan booking kamu.",
+    desc: "Lihat riwayat dan permintaan konseling kamu.",
     icon: History,
   },
 ];
@@ -124,7 +124,7 @@ const ACTIVE_BOOKING_STATUSES = new Set<string>([
   "reschedule_requested",
 ]);
 
-/** Progres booking: jumlah langkah selesai per status; null = tidak ditampilkan. */
+/** Progres permintaan konseling: jumlah langkah selesai per status; null = tidak ditampilkan. */
 const PROGRESS_STEPS = ["Diajukan", "Konfirmasi", "Sesi", "Selesai"] as const;
 const PROGRESS_DONE: Record<BookingStatus, number | null> = {
   pending: 1,
@@ -556,15 +556,15 @@ export default function BerandaKlienPage() {
               <CalendarCheck className="h-5 w-5" strokeWidth={1.8} />
             </span>
             <h2 className="font-display text-lg font-bold sm:text-xl">
-              Status Booking Terakhir
+              Status Permintaan Terakhir
             </h2>
           </div>
 
           {loading ? (
-            <SkeletonBlock bare lines={3} label="Memuat status booking..." className="mt-5" />
+            <SkeletonBlock bare lines={3} label="Memuat status permintaan konseling..." className="mt-5" />
           ) : !lastBooking ? (
             <div className="mt-5 rounded-2xl border border-dashed border-gray-300 p-5 text-center text-sm text-gray-500">
-              Belum ada booking.
+              Belum ada permintaan konseling.
             </div>
           ) : (
             <div className="mt-5">
@@ -589,7 +589,7 @@ export default function BerandaKlienPage() {
               </span>
 
               {lastBookingProgress !== null && (
-                <ol className="mt-4 grid grid-cols-4 gap-1" aria-label="Progres booking">
+                <ol className="mt-4 grid grid-cols-4 gap-1" aria-label="Progres permintaan konseling">
                   {PROGRESS_STEPS.map((label, i) => {
                     const done = i < lastBookingProgress;
                     // Langkah Konfirmasi yang sedang ditunggu diberi kuning; langkah lain yang belum abu-abu.
@@ -683,7 +683,7 @@ export default function BerandaKlienPage() {
                   {card.to === "/klien/aktivitas" && activeBookingCount > 0 && (
                     <span
                       className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-white"
-                      aria-label={`${activeBookingCount} booking berjalan`}
+                      aria-label={`${activeBookingCount} permintaan berjalan`}
                     >
                       {activeBookingCount}
                     </span>

@@ -325,6 +325,12 @@ export interface SessionBookingContextDto {
 
 export interface SessionDetailDto extends SessionListItemDto {
   booking: SessionBookingContextDto;
+  /**
+   * Hanya untuk klien pemilik sesi berstatus completed (sejak 2026-11-28): catatan untuk klien dan
+   * tindak lanjut dari konselor. `null` bila belum ada catatan; tidak ada bila tidak berlaku/gagal dibaca.
+   * Catatan konselor tidak pernah dikirim ke klien.
+   */
+  client_notes?: { client_note: string | null; follow_up: string | null } | null;
 }
 
 export interface SessionStatusTransitionApi {

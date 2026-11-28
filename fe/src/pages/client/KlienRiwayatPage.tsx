@@ -1,9 +1,11 @@
 import Badge from "../../components/shared/Badge";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
+  FileText,
   Search,
   SlidersHorizontal,
   Star,
@@ -38,6 +40,8 @@ import {
   missedReasonText,
   RESCHEDULE_PENDING_LABEL,
 } from "../../lib/sessionStatus";
+import { SubmittedIntakeView } from "../../components/client/history/SubmittedIntakeView";
+import type { ClientIntake } from "../../types/counseling";
 import {
   HistoryFilterModal,
   type HistoryFilterValue,
@@ -264,6 +268,18 @@ export default function KlienRiwayatPage() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [periodId, setPeriodId] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Jawaban formulir awal milik klien, dimuat dari detail permintaan saat detail dibuka.
+  const [intakeById, setIntakeById] = useState<
+    Record<string, { status: "loading" | "ready" | "error"; answers?: ClientIntake | null }>
+  >({});
+  const [intakeOpen, setIntakeOpen] = useState(false);
+  // Catatan untuk klien & tindak lanjut dari konselor, dimuat dari detail sesi yang sudah selesai.
+  const [notesBySession, setNotesBySession] = useState<
+    Record<
+      string,
+      { status: "loading" | "ready" | "error"; notes?: { client_note: string | null; follow_up: string | null } | null }
+    >
+  >({});
   const [noteTab, setNoteTab] = useState<NoteTab>("klien");
 
   const [rating, setRating] = useState(5);
@@ -390,8 +406,43 @@ export default function KlienRiwayatPage() {
     ? feedback.find((row) => row.session_id === selected.session?.id)
     : undefined;
 
+  const loadIntake = (id: string) => {
+    setIntakeById((current) => ({ ...current, [id]: { status: "loading" } }));
+    sicareApi
+      .booking(id)
+      .then((detail) =>
+        setIntakeById((current) => ({
+          ...current,
+          [id]: { status: "ready", answers: detail.intake_answers ?? null },
+        })),
+      )
+      .catch(() => setIntakeById((current) => ({ ...current, [id]: { status: "error" } })));
+  };
+
+  const loadSessionNotes = (sessionId: string) => {
+    setNotesBySession((current) => ({ ...current, [sessionId]: { status: "loading" } }));
+    sicareApi
+      .session(sessionId)
+      .then((detail) =>
+        setNotesBySession((current) => ({
+          ...current,
+          [sessionId]:
+            detail.client_notes === undefined
+              ? { status: "error" }
+              : { status: "ready", notes: detail.client_notes },
+        })),
+      )
+      .catch(() => setNotesBySession((current) => ({ ...current, [sessionId]: { status: "error" } })));
+  };
+
   const openDetail = (id: string) => {
     setSelectedId(id);
+    setIntakeOpen(false);
+    if (intakeById[id]?.status !== "ready") loadIntake(id);
+    const session = items.find((item) => item.booking.id === id)?.session;
+    if (session?.status === "completed" && notesBySession[session.id]?.status !== "ready") {
+      loadSessionNotes(session.id);
+    }
     setNoteTab("klien");
     setRating(5);
     setComment("");
@@ -558,6 +609,63 @@ export default function KlienRiwayatPage() {
           )}
         </section>
 
+        {/* Formulir awal yang diisi klien saat mengajukan permintaan */}
+        <section className="mt-5 rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+          <button
+            type="button"
+            aria-expanded={intakeOpen}
+            aria-controls="submitted-intake"
+            onClick={() => setIntakeOpen((open) => !open)}
+            className="flex w-full items-center justify-between gap-3 text-left"
+          >
+            <span className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <FileText className="h-4 w-4" />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-gray-900">Formulir yang kamu isi</span>
+                <span className="block text-xs text-gray-500">
+                  Jawaban formulir awal saat mengajukan permintaan ini. Hanya kamu dan konselormu yang dapat melihatnya.
+                </span>
+              </span>
+            </span>
+            <ChevronDown
+              className={`h-5 w-5 shrink-0 text-gray-400 transition-transform ${intakeOpen ? "rotate-180" : ""}`}
+            />
+          </button>
+          {intakeOpen && (
+            <div id="submitted-intake" className="mt-5 border-t border-gray-100 pt-5">
+              {(() => {
+                const intake = intakeById[booking.id];
+                if (!intake || intake.status === "loading") {
+                  return <p role="status" className="text-sm text-gray-500">Memuat formulir...</p>;
+                }
+                if (intake.status === "error") {
+                  return (
+                    <div className="flex flex-wrap items-center gap-3 text-sm text-red-700">
+                      <span>Formulir tidak dapat dimuat.</span>
+                      <button
+                        type="button"
+                        onClick={() => loadIntake(booking.id)}
+                        className="font-semibold text-primary hover:underline"
+                      >
+                        Coba lagi
+                      </button>
+                    </div>
+                  );
+                }
+                return intake.answers ? (
+                  <SubmittedIntakeView intake={intake.answers} />
+                ) : (
+                  <p className="text-sm italic text-gray-500">
+                    Tidak ada formulir yang tersimpan untuk permintaan ini.
+                  </p>
+                );
+              })()}
+            </div>
+          )}
+        </section>
+
         {session?.status === "completed" && (
           <>
             {/* Catatan: dua tab, catatan konselor tidak ditampilkan ke klien */}
@@ -589,10 +697,38 @@ export default function KlienRiwayatPage() {
               </div>
               <div role="tabpanel" className="p-4 sm:p-6">
                 <p className="mb-3 text-xs text-gray-500">{activeTab.hint}</p>
-                {/* Belum ada endpoint/tabel catatan sesi; jangan tampilkan data palsu. */}
-                <p className="text-sm italic text-gray-400">
-                  Catatan belum tersedia.
-                </p>
+                {(() => {
+                  const entry = session ? notesBySession[session.id] : undefined;
+                  if (!entry || entry.status === "loading") {
+                    return <p role="status" className="text-sm text-gray-500">Memuat catatan...</p>;
+                  }
+                  if (entry.status === "error") {
+                    return (
+                      <div className="flex flex-wrap items-center gap-3 text-sm text-red-700">
+                        <span>Catatan tidak dapat dimuat.</span>
+                        <button
+                          type="button"
+                          onClick={() => session && loadSessionNotes(session.id)}
+                          className="font-semibold text-primary hover:underline"
+                        >
+                          Coba lagi
+                        </button>
+                      </div>
+                    );
+                  }
+                  const text = (noteTab === "klien" ? entry.notes?.client_note : entry.notes?.follow_up)?.trim();
+                  return text ? (
+                    <p className="max-w-prose whitespace-pre-line break-words text-sm leading-7 text-gray-800">
+                      {text}
+                    </p>
+                  ) : (
+                    <p className="text-sm italic text-gray-400">
+                      {noteTab === "klien"
+                        ? "Konselor belum menuliskan catatan untukmu."
+                        : "Belum ada rencana tindak lanjut."}
+                    </p>
+                  );
+                })()}
               </div>
             </section>
 

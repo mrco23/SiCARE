@@ -172,7 +172,7 @@ export function SessionTrend({
             Tren Aktivitas Konseling
           </h3>
           <p className="text-xs text-slate-400">
-            Volume booking dan sesi konseling berdasarkan data aktual sistem.
+            Volume permintaan dan sesi konseling berdasarkan data aktual sistem.
           </p>
         </div>
         <span className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600">
@@ -399,7 +399,7 @@ export function RecentClientBookings({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-slate-800">
-            Booking terbaru dari Klien
+            Permintaan konseling terbaru dari Klien
           </h2>
           <p className="mt-1 text-xs text-slate-500">
             Permintaan jadwal konseling terbaru yang tercatat di sistem.

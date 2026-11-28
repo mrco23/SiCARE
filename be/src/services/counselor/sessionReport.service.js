@@ -31,25 +31,42 @@ async function loadOwnCompletedSession(counselorId, sessionId) {
   return data;
 }
 
+function notesLockedError() {
+  return new HttpError(409, "SESSION_NOTES_LOCKED", "Catatan sesi sudah tersimpan dan tidak dapat diubah.");
+}
+
 export const counselorSessionReportService = {
+  /**
+   * Catatan sesi yang sudah tersimpan dikunci (keputusan pengguna 2026-11-28): konselor hanya
+   * dapat mengisi catatan satu kali untuk sesi selesai yang belum punya catatan (mis. sesi lama
+   * sebelum catatan wajib). Catatan yang diisi saat menyelesaikan sesi tidak dapat diubah lagi.
+   */
   async saveNotes(counselorId, sessionId, input) {
     await loadOwnCompletedSession(counselorId, sessionId);
+    const client = supa();
 
-    const { data, error } = await supa()
+    const { data: existing, error: existingError } = await client
       .from("session_notes")
-      .upsert(
-        {
-          session_id: sessionId,
-          counselor_id: counselorId,
-          counselor_note: input.counselor_note,
-          client_note: input.client_note,
-          follow_up: input.follow_up,
-        },
-        { onConflict: "session_id" },
-      )
+      .select("session_id")
+      .eq("session_id", sessionId)
+      .maybeSingle();
+    if (existingError) supabaseError(existingError, "Catatan sesi tidak dapat dibaca.");
+    if (existing) throw notesLockedError();
+
+    // insert (bukan upsert) agar penyimpanan bersamaan tidak saling menimpa.
+    const { data, error } = await client
+      .from("session_notes")
+      .insert({
+        session_id: sessionId,
+        counselor_id: counselorId,
+        counselor_note: input.counselor_note,
+        client_note: input.client_note,
+        follow_up: input.follow_up,
+      })
       .select("session_id,counselor_note,client_note,follow_up")
       .single();
 
+    if (error?.code === "23505") throw notesLockedError();
     if (error) supabaseError(error, "Catatan sesi tidak dapat disimpan.");
 
     await writeAudit({
@@ -74,8 +91,8 @@ export const counselorSessionReportService = {
       .eq("id", session.booking_id)
       .maybeSingle();
 
-    if (bookingError) supabaseError(bookingError, "Data booking tidak dapat dibaca.");
-    if (!booking) throw new HttpError(404, "BOOKING_NOT_FOUND", "Booking tidak ditemukan.");
+    if (bookingError) supabaseError(bookingError, "Data permintaan konseling tidak dapat dibaca.");
+    if (!booking) throw new HttpError(404, "BOOKING_NOT_FOUND", "Permintaan konseling tidak ditemukan.");
 
     const participants = booking.booking_participants ?? [];
     const participant = participantId

@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Prototype Aktivitas Konselor – SiCARE</title>
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: { extend: {
+        colors: { primary: "#064E3B", brand: "#1e5b3a", mint: "#e8f9f0" },
+        fontFamily: { sans: ["Inter", "sans-serif"], display: ["Montserrat", "sans-serif"] },
+      } },
+    };
+  </script>
+  <style>
+    [data-v], [data-view] { display: none; }
+    .note { position: relative; }
+    .note::after { content: attr(data-note); position: absolute; right: 0; bottom: calc(100% + 2px); z-index: 5; pointer-events: none;
+      background: #7c3aed; color: #fff; font-size: 9px; font-weight: 700; line-height: 1.4; padding: 0 5px; border-radius: 999px; white-space: nowrap; }
+    body:not(.show-notes) .note::after { display: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { scrollbar-width: none; }
+    details > summary { list-style: none; } details > summary::-webkit-details-marker { display: none; }
+    details[open] .chev { transform: rotate(180deg); }
+  </style>
+</head>
+<body class="min-h-screen bg-[#f6f8f7] font-sans text-gray-900 antialiased">
+
+  <!-- ================= PANEL KONTROL PROTOTYPE ================= -->
+  <div class="relative z-40 border-b border-slate-200 bg-white/95 sm:sticky sm:top-0">
+    <div class="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-6">
+      <p class="text-xs font-bold uppercase tracking-wider text-primary">Prototype · Aktivitas Konselor</p>
+      <div class="flex items-center gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+        <button data-pick-v="a" class="v-btn rounded-lg px-3 py-1.5">Saran 1 · Minim perubahan</button>
+        <button data-pick-v="b" class="v-btn rounded-lg px-3 py-1.5">Saran 2 · Rombak besar</button>
+      </div>
+      <div data-v="a" class="items-center gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+        <button data-pick-view="list" class="view-btn rounded-lg px-3 py-1.5">Daftar sesi</button>
+        <button data-pick-view="detail" class="view-btn rounded-lg px-3 py-1.5">Detail sesi</button>
+      </div>
+      <label class="flex items-center gap-2 text-sm text-slate-600"><input id="notes" type="checkbox" checked class="h-4 w-4 accent-violet-600" /> Label perubahan</label>
+      <p class="w-full text-xs text-slate-500">Data contoh, nama dan jawaban fiktif. Ubah lebar jendela untuk melihat versi ponsel.</p>
+    </div>
+  </div>
+
+  <!-- navbar konselor (sama dengan aplikasi) -->
+  <div class="px-3 pt-3 sm:px-6">
+    <nav class="mx-auto flex max-w-[1600px] items-center justify-between rounded-full bg-white px-4 py-2.5 shadow-[0_8px_24px_rgba(15,23,42,0.06)] sm:px-6">
+      <p class="font-display text-lg font-bold text-[#1e3a8a]">SiCARE</p>
+      <div class="hidden gap-7 text-[15px] font-medium text-gray-700 lg:flex">
+        <span>Beranda</span><span>Jadwal</span><span>Permintaan</span><span class="border-b-2 border-primary pb-1 font-semibold text-primary">Aktivitas</span><span>Riwayat</span>
+      </div>
+      <div class="h-9 w-9 rounded-full bg-gradient-to-br from-emerald-200 to-emerald-600"></div>
+    </nav>
+  </div>
+
+  <main class="mx-auto max-w-[1280px] px-4 pb-20 pt-6 sm:px-6 lg:pt-8">
+
+    <!-- ============================================================= -->
+    <!-- =================== SARAN 1 · DAFTAR SESI =================== -->
+    <!-- ============================================================= -->
+    <section data-v="a" data-view="list">
+      <h1 class="font-display text-2xl font-extrabold text-gray-900 sm:text-3xl">Aktivitas Konseling</h1>
+      <p class="mt-1 text-sm text-gray-500">Sesi berlangsung dan terjadwal yang perlu kamu tangani.</p>
+
+      <div class="no-scrollbar mt-5 flex gap-2 overflow-x-auto border-b border-gray-200 pb-3">
+        <span class="shrink-0 rounded-full bg-primary px-3.5 py-1.5 text-sm font-semibold text-white">Aktif <b class="ml-1 rounded-full bg-white/20 px-1.5">3</b></span>
+        <span class="shrink-0 rounded-full bg-white px-3.5 py-1.5 text-sm font-semibold text-gray-600 ring-1 ring-gray-200">Hari Ini <b class="ml-1">1</b></span>
+        <span class="shrink-0 rounded-full bg-white px-3.5 py-1.5 text-sm font-semibold text-gray-600 ring-1 ring-gray-200">Selesai</span>
+        <span class="shrink-0 rounded-full bg-white px-3.5 py-1.5 text-sm font-semibold text-gray-600 ring-1 ring-gray-200">Dibatalkan</span>
+      </div>
+
+      <div class="mt-5 space-y-3">
+        <!-- Kartu: berlangsung -->
+        <article class="rounded-2xl border border-primary bg-white p-4 ring-2 ring-primary/10 sm:p-5">
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-center">
+            <button class="flex min-w-0 flex-1 items-start gap-4 text-left" data-open-detail>
+              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-sm font-bold text-primary">RA</span>
+              <span class="min-w-0">
+                <span class="flex flex-wrap items-center gap-2">
+                  <b>Rina Aprilia</b>
+                  <span class="inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-white"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300"></span>Berlangsung</span>
+                  <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">Individu</span>
+                </span>
+                <span class="mt-1.5 block text-xs text-gray-600">Sabtu, 28 Nov 2026 · 09.00–10.00 WITA · Ruang Konseling LMI</span>
+                <span class="note mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700" data-note="baru">● Berjalan 24 menit</span>
+              </span>
+            </button>
+            <div class="flex items-center gap-2 lg:shrink-0">
+              <button class="note flex-1 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white lg:flex-none" data-note="1 aksi utama">✓ Selesaikan Sesi</button>
+              <div class="relative">
+                <button class="menu-btn note flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50" aria-label="Aksi lain" data-note="menu ⋯">⋯</button>
+                <div class="menu absolute right-0 top-11 z-20 hidden w-56 rounded-2xl border border-gray-200 bg-white p-1.5 text-sm shadow-xl">
+                  <button class="w-full rounded-xl px-3 py-2 text-left hover:bg-gray-50" data-open-detail>Lihat detail & formulir</button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left hover:bg-gray-50">Status persetujuan</button>
+                  <hr class="my-1 border-gray-100" />
+                  <button class="w-full rounded-xl px-3 py-2 text-left font-semibold text-red-600 hover:bg-red-50">Hentikan sesi</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Kartu: terjadwal, bisa dimulai -->
+        <article class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-center">
+            <button class="flex min-w-0 flex-1 items-start gap-4 text-left" data-open-detail>
+              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-sm font-bold text-primary">BS</span>
+              <span class="min-w-0">
+                <span class="flex flex-wrap items-center gap-2">
+                  <b>Bima Saputra</b>
+                  <span class="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-sky-200">Terjadwal</span>
+                  <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">Individu</span>
+                  <span class="note rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-red-200" data-note="tanda formulir">⚠ Perlu perhatian</span>
+                </span>
+                <span class="mt-1.5 block text-xs text-gray-600">Sabtu, 28 Nov 2026 · 13.00–14.00 WITA · Ruang Konseling LMI</span>
+                <span class="note mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold" data-note="status persiapan">
+                  <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">✓ Consent ditandatangani</span>
+                  <span class="rounded-full bg-gray-100 px-2 py-0.5 text-gray-600">Mulai dalam 3 jam 40 menit</span>
+                </span>
+              </span>
+            </button>
+            <div class="flex items-center gap-2 lg:shrink-0">
+              <button class="flex-1 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500 lg:flex-none" disabled title="Sesi dapat dimulai mendekati jadwal">▶ Mulai Sesi</button>
+              <div class="relative">
+                <button class="menu-btn flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50" aria-label="Aksi lain">⋯</button>
+                <div class="menu absolute right-0 top-11 z-20 hidden w-56 rounded-2xl border border-gray-200 bg-white p-1.5 text-sm shadow-xl">
+                  <button class="w-full rounded-xl px-3 py-2 text-left hover:bg-gray-50" data-open-detail>Lihat detail & formulir</button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left hover:bg-gray-50">Status persetujuan</button>
+                  <button class="w-full rounded-xl px-3 py-2 text-left font-semibold text-amber-700 hover:bg-amber-50">Minta jadwal ulang</button>
+                  <hr class="my-1 border-gray-100" />
+                  <button class="w-full rounded-xl px-3 py-2 text-left font-semibold text-red-600 hover:bg-red-50">Batalkan tanpa jadwal ulang</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Kartu: kelompok -->
+        <article class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-center">
+            <button class="flex min-w-0 flex-1 items-start gap-4 text-left" data-open-detail>
+              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-50 text-sm font-bold text-purple-700">UM</span>
+              <span class="min-w-0">
+                <span class="flex flex-wrap items-center gap-2">
+                  <b>Kelompok UKM Musik</b>
+                  <span class="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-sky-200">Terjadwal</span>
+                  <span class="rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700">Kelompok · 4 orang</span>
+                </span>
+                <span class="mt-1.5 block text-xs text-gray-600">Senin, 30 Nov 2026 · 10.00–11.00 WITA · Ruang Konseling LMI</span>
+                <span class="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                  <span class="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">Consent 2/4 anggota</span>
+                </span>
+              </span>
+            </button>
+            <div class="flex items-center gap-2 lg:shrink-0">
+              <button class="flex-1 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500 lg:flex-none" disabled>▶ Mulai Sesi</button>
+              <button class="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 text-gray-600" aria-label="Aksi lain">⋯</button>
+            </div>
+          </div>
+        </article>
+      </div>
+      <p class="mt-4 text-xs text-gray-500">Ketuk kartu untuk membuka detail. Aksi jarang dipakai ada di menu ⋯.</p>
+    </section>
+
+    <!-- ============================================================= -->
+    <!-- =================== SARAN 1 · DETAIL SESI =================== -->
+    <!-- ============================================================= -->
+    <section data-v="a" data-view="detail">
+      <button class="inline-flex items-center gap-2 text-sm font-semibold text-gray-600" data-back>← Kembali ke daftar sesi</button>
+
+      <div class="mt-4 rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+        <!-- Header ringkas: satu aksi utama + menu -->
+        <div class="flex flex-col gap-4 border-b border-gray-100 pb-5 sm:flex-row sm:items-start sm:justify-between">
+          <div class="flex items-start gap-4">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-50 font-bold text-primary">BS</span>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-lg font-bold">Bima Saputra</h2>
+                <span class="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-sky-200">Terjadwal</span>
+                <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">Individu</span>
+              </div>
+              <p class="note mt-1 text-sm text-gray-600" data-note="ID teknis disembunyikan">Sabtu, 28 Nov 2026 · 13.00–14.00 WITA · Ruang Konseling LMI</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="flex-1 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500 sm:flex-none" disabled>▶ Mulai Sesi</button>
+            <div class="relative">
+              <button class="menu-btn flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 text-gray-600" aria-label="Aksi lain">⋯</button>
+              <div class="menu absolute right-0 top-12 z-20 hidden w-60 rounded-2xl border border-gray-200 bg-white p-1.5 text-sm shadow-xl">
+                <button class="w-full rounded-xl px-3 py-2 text-left hover:bg-gray-50">Status persetujuan</button>
+                <button class="w-full rounded-xl px-3 py-2 text-left font-semibold text-amber-700 hover:bg-amber-50">Minta jadwal ulang</button>
+                <hr class="my-1 border-gray-100" />
+                <button class="w-full rounded-xl px-3 py-2 text-left font-semibold text-red-600 hover:bg-red-50">Batalkan tanpa jadwal ulang</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Sesi dapat dimulai 15 menit sebelum jadwal (12.45 WITA).</p>
+
+        <!-- Persiapan sesi: satu baris checklist -->
+        <ol class="note mt-4 grid gap-2 text-sm sm:grid-cols-3" data-note="baru: checklist persiapan">
+          <li class="flex items-center gap-2 rounded-xl bg-emerald-50/70 px-3 py-2.5"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] text-white">✓</span>Jadwal dikonfirmasi</li>
+          <li class="flex items-center gap-2 rounded-xl bg-emerald-50/70 px-3 py-2.5"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] text-white">✓</span>Consent ditandatangani</li>
+          <li class="flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2.5"><span class="flex h-5 w-5 items-center justify-center rounded-full border-2 border-gray-300 text-[11px] text-gray-400">3</span>Mulai sesi</li>
+        </ol>
+
+        <!-- ============ FORMULIR KLIEN (lebih mudah dibaca) ============ -->
+        <div class="mt-6">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h3 class="font-display text-base font-bold">Formulir Klien</h3>
+              <p class="text-xs text-gray-500">Diisi saat mengajukan permintaan, 26 Nov 2026. Rahasia.</p>
+            </div>
+            <button class="text-xs font-semibold text-primary" data-toggle-all>Buka semua jawaban</button>
+          </div>
+
+          <div role="alert" class="mt-3 flex items-start gap-3 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-600 font-bold text-white">!</span>
+            <span><b>Perlu perhatian segera.</b> Klien menjawab "Ya" pada pertanyaan keinginan bunuh diri. Tinjau lebih dulu dan ikuti SOP penanganan krisis LMI.</span>
+          </div>
+
+          <!-- Ringkasan sekilas -->
+          <div class="note mt-4 grid gap-3 lg:grid-cols-[1.3fr_1fr]" data-note="ringkasan sekilas">
+            <div class="rounded-2xl border border-gray-200 p-4">
+              <p class="text-[11px] font-bold uppercase tracking-wide text-gray-500">Skrining risiko</p>
+              <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+                <li class="flex items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm"><span>Keinginan bunuh diri</span><b class="rounded-full bg-red-600 px-2 py-0.5 text-xs text-white">Ya</b></li>
+                <li class="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm"><span>Kesedihan / depresi berat</span><b class="rounded-full bg-amber-500 px-2 py-0.5 text-xs text-white">Mungkin</b></li>
+                <li class="flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2 text-sm"><span>Pengalaman pelecehan</span><b class="rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">Tidak</b></li>
+                <li class="flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2 text-sm"><span>Penggunaan obat</span><b class="rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">Tidak</b></li>
+              </ul>
+              <p class="mt-2 text-[11px] text-gray-400">Label dipersingkat dari pertanyaan formulir; pertanyaan lengkap bisa ditampilkan sebagai tooltip.</p>
+            </div>
+            <div class="rounded-2xl border border-gray-200 p-4">
+              <p class="text-[11px] font-bold uppercase tracking-wide text-gray-500">Kondisi (skala 1–10)</p>
+              <div class="mt-3 space-y-3 text-sm">
+                <div><div class="flex justify-between"><span>Kualitas tidur</span><b>3/10</b></div><div class="mt-1 h-2 rounded-full bg-gray-100"><div class="h-2 w-[30%] rounded-full bg-amber-400"></div></div></div>
+                <div><div class="flex justify-between"><span>Keadaan finansial</span><b>6/10</b></div><div class="mt-1 h-2 rounded-full bg-gray-100"><div class="h-2 w-[60%] rounded-full bg-emerald-500"></div></div></div>
+              </div>
+              <p class="mt-4 text-[11px] font-bold uppercase tracking-wide text-gray-500">Topik</p>
+              <div class="mt-2 flex flex-wrap gap-1.5"><span class="rounded-full bg-mint px-3 py-1 text-xs font-semibold text-primary">Emosi, mood, kepribadian</span></div>
+            </div>
+          </div>
+
+          <!-- Jawaban uraian: akordeon, keluhan terbuka lebih dulu -->
+          <div class="note mt-4 divide-y divide-gray-100 rounded-2xl border border-gray-200" data-note="uraian bisa dilipat">
+            <details open class="group p-4">
+              <summary class="flex cursor-pointer items-center justify-between gap-3"><span class="text-sm font-semibold">Keluhan yang dirasakan</span><span class="chev text-gray-400 transition">⌄</span></summary>
+              <p class="mt-2 max-w-prose border-l-4 border-primary/20 pl-3 text-[15px] leading-7 text-gray-700">Akhir-akhir ini saya sulit tidur dan merasa tidak berguna. Saya sering menangis tanpa alasan yang jelas, dan sulit fokus saat kuliah.</p>
+            </details>
+            <details class="group p-4">
+              <summary class="flex cursor-pointer items-center justify-between gap-3"><span class="text-sm font-semibold">Riwayat keluhan</span><span class="chev text-gray-400 transition">⌄</span></summary>
+              <p class="mt-2 max-w-prose border-l-4 border-primary/20 pl-3 text-[15px] leading-7 text-gray-700">Mulai sekitar tiga bulan lalu setelah gagal di satu mata kuliah dan masalah dengan teman satu kos.</p>
+            </details>
+            <details class="group p-4">
+              <summary class="flex cursor-pointer items-center justify-between gap-3"><span class="text-sm font-semibold">Alasan memulai konseling</span><span class="chev text-gray-400 transition">⌄</span></summary>
+              <p class="mt-2 max-w-prose border-l-4 border-primary/20 pl-3 text-[15px] leading-7 text-gray-700">Saya ingin punya cara mengelola perasaan saya.</p>
+            </details>
+            <details class="group p-4">
+              <summary class="flex cursor-pointer items-center justify-between gap-3"><span class="text-sm font-semibold">Upaya yang sudah dilakukan</span><span class="chev text-gray-400 transition">⌄</span></summary>
+              <p class="mt-2 text-sm italic text-gray-400">Tidak diisi.</p>
+            </details>
+            <details class="group p-4">
+              <summary class="flex cursor-pointer items-center justify-between gap-3"><span class="text-sm font-semibold">Solusi yang diharapkan</span><span class="chev text-gray-400 transition">⌄</span></summary>
+              <p class="mt-2 max-w-prose border-l-4 border-primary/20 pl-3 text-[15px] leading-7 text-gray-700">Bisa tidur lebih baik dan kembali semangat kuliah.</p>
+            </details>
+            <details class="group p-4">
+              <summary class="flex cursor-pointer items-center justify-between gap-3"><span class="text-sm font-semibold">Kelebihan & kekurangan diri</span><span class="chev text-gray-400 transition">⌄</span></summary>
+              <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                <div class="rounded-xl bg-emerald-50/60 p-3"><p class="text-[11px] font-bold uppercase text-emerald-700">Kelebihan</p><p class="mt-1 text-sm leading-6 text-gray-700">Mudah bergaul, suka musik.</p></div>
+                <div class="rounded-xl bg-gray-50 p-3"><p class="text-[11px] font-bold uppercase text-gray-500">Kekurangan</p><p class="mt-1 text-sm leading-6 text-gray-700">Mudah cemas dan menunda pekerjaan.</p></div>
+              </div>
+            </details>
+          </div>
+          <p class="mt-3 text-xs text-gray-500">Catatan konseling ditambahkan dari halaman Riwayat setelah sesi selesai.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================= -->
+    <!-- ===================== SARAN 2 · ROMBAK BESAR ================= -->
+    <!-- ============================================================= -->
+    <section data-v="b">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 class="font-display text-2xl font-extrabold sm:text-3xl">Aktivitas Konseling</h1>
+          <p class="mt-1 text-sm text-gray-500">Sabtu, 28 Nov 2026 · 1 berlangsung, 2 terjadwal</p>
+        </div>
+      </div>
+
+      <!-- Sorotan "Sekarang" -->
+      <div class="mt-5 flex flex-col gap-4 rounded-3xl bg-gradient-to-br from-primary to-[#236c44] p-5 text-white sm:flex-row sm:items-center">
+        <div class="min-w-0 flex-1">
+          <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-200">Sedang berlangsung · 24 menit</p>
+          <p class="mt-1 text-xl font-bold">Rina Aprilia · Konseling Individu</p>
+          <p class="text-sm text-emerald-100">09.00–10.00 WITA · Ruang Konseling LMI</p>
+          <div class="mt-3 h-1.5 w-full max-w-sm rounded-full bg-white/20"><div class="h-1.5 w-2/5 rounded-full bg-white"></div></div>
+        </div>
+        <button class="rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-primary">✓ Selesaikan Sesi</button>
+      </div>
+
+      <!-- Master–detail -->
+      <div class="mt-6 grid gap-5 lg:grid-cols-[360px_1fr]">
+        <!-- Kolom kiri: linimasa ringkas -->
+        <aside class="space-y-4">
+          <div class="no-scrollbar flex gap-2 overflow-x-auto">
+            <span class="shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-white">Aktif 3</span>
+            <span class="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 ring-1 ring-gray-200">Selesai</span>
+            <span class="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 ring-1 ring-gray-200">Dibatalkan</span>
+          </div>
+          <div>
+            <p class="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Hari ini</p>
+            <div class="space-y-2">
+              <button class="flex w-full items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 text-left">
+                <span class="w-12 shrink-0 text-center"><b class="block text-sm">09.00</b><span class="text-[10px] text-gray-500">60 mnt</span></span>
+                <span class="min-w-0 flex-1 border-l border-gray-100 pl-3"><b class="block truncate text-sm">Rina Aprilia</b><span class="text-xs font-semibold text-emerald-700">● Berlangsung</span></span>
+              </button>
+              <button class="flex w-full items-center gap-3 rounded-2xl border-2 border-primary bg-mint/50 p-3 text-left">
+                <span class="w-12 shrink-0 text-center"><b class="block text-sm">13.00</b><span class="text-[10px] text-gray-500">60 mnt</span></span>
+                <span class="min-w-0 flex-1 border-l border-primary/20 pl-3"><b class="block truncate text-sm">Bima Saputra</b><span class="text-xs font-semibold text-red-700">⚠ Perlu perhatian</span></span>
+              </button>
+            </div>
+          </div>
+          <div>
+            <p class="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Senin, 30 Nov</p>
+            <button class="flex w-full items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 text-left">
+              <span class="w-12 shrink-0 text-center"><b class="block text-sm">10.00</b><span class="text-[10px] text-gray-500">60 mnt</span></span>
+              <span class="min-w-0 flex-1 border-l border-gray-100 pl-3"><b class="block truncate text-sm">Kelompok UKM Musik</b><span class="text-xs font-semibold text-amber-700">Consent 2/4</span></span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Kolom kanan: panel detail ber-tab -->
+        <article class="min-w-0 rounded-3xl border border-gray-200 bg-white">
+          <div class="flex flex-col gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-3">
+              <span class="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 font-bold text-primary">BS</span>
+              <div>
+                <p class="text-lg font-bold">Bima Saputra</p>
+                <p class="text-sm text-gray-500">Hari ini · 13.00–14.00 WITA · Individu</p>
+              </div>
+            </div>
+            <span class="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-200">Terjadwal · mulai 3 jam lagi</span>
+          </div>
+
+          <div class="no-scrollbar flex gap-1 overflow-x-auto border-b border-gray-100 px-5 text-sm font-semibold" role="tablist">
+            <button class="b-tab border-b-2 border-primary px-3 py-3 text-primary" data-tab="ringkasan">Ringkasan</button>
+            <button class="b-tab border-b-2 border-transparent px-3 py-3 text-gray-500" data-tab="formulir">Formulir <span class="ml-1 rounded-full bg-red-600 px-1.5 text-[10px] text-white">!</span></button>
+            <button class="b-tab border-b-2 border-transparent px-3 py-3 text-gray-500" data-tab="persetujuan">Persetujuan</button>
+          </div>
+
+          <div class="p-5" data-panel="ringkasan">
+            <div role="alert" class="flex items-start gap-3 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-800"><b>!</b><span><b>Perlu perhatian segera.</b> Jawaban "Ya" pada pertanyaan keinginan bunuh diri. Buka tab Formulir.</span></div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-3 text-sm">
+              <div class="rounded-2xl bg-gray-50 p-4"><p class="text-xs text-gray-500">Lokasi</p><p class="font-semibold">Ruang Konseling LMI</p></div>
+              <div class="rounded-2xl bg-gray-50 p-4"><p class="text-xs text-gray-500">Topik</p><p class="font-semibold">Emosi, mood, kepribadian</p></div>
+              <div class="rounded-2xl bg-gray-50 p-4"><p class="text-xs text-gray-500">Consent</p><p class="font-semibold text-emerald-700">✓ Ditandatangani</p></div>
+            </div>
+            <div class="mt-4 rounded-2xl border border-gray-200 p-4">
+              <p class="text-xs font-bold uppercase tracking-wide text-gray-500">Keluhan utama</p>
+              <p class="mt-2 text-[15px] leading-7 text-gray-700">Akhir-akhir ini saya sulit tidur dan merasa tidak berguna. Saya sering menangis tanpa alasan yang jelas…</p>
+              <button class="mt-2 text-xs font-semibold text-primary" data-tab-go="formulir">Baca formulir lengkap →</button>
+            </div>
+          </div>
+
+          <div class="hidden p-5" data-panel="formulir">
+            <p class="text-sm text-gray-600">Isi formulir lengkap dengan susunan yang sama seperti Saran 1: skrining risiko, skala, topik, lalu jawaban uraian yang bisa dilipat. Ditampilkan sebagai satu tab agar tidak memanjangkan halaman detail.</p>
+          </div>
+          <div class="hidden p-5" data-panel="persetujuan">
+            <p class="text-sm text-gray-600">Status informed consent per peserta (isi dari modal Persetujuan saat ini), tanpa harus membuka modal.</p>
+          </div>
+
+          <!-- Bar aksi menempel di bawah panel -->
+          <div class="sticky bottom-0 flex items-center gap-2 rounded-b-3xl border-t border-gray-100 bg-white/95 p-4 backdrop-blur">
+            <button class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800">Minta jadwal ulang</button>
+            <button class="text-sm font-semibold text-red-600">Batalkan</button>
+            <button class="ml-auto rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500" disabled>▶ Mulai Sesi</button>
+          </div>
+        </article>
+      </div>
+      <p class="mt-4 text-xs text-gray-500">Di ponsel, kolom kiri tampil sebagai daftar; mengetuk item membuka panel detail layar penuh dengan tab dan bar aksi di bawah.</p>
+    </section>
+
+    <!-- ================= CATATAN ================= -->
+    <section class="mt-10 rounded-3xl border border-violet-200 bg-white p-5 text-sm text-gray-700 sm:p-6">
+      <div data-v="a">
+        <p class="font-bold text-violet-700">Saran 1 · Minim perubahan (struktur halaman tetap)</p>
+        <ol class="mt-2 list-decimal space-y-1 pl-5">
+          <li><b>Satu tombol utama per kartu</b> sesuai status (Mulai / Selesaikan). Detail, Persetujuan, Jadwal ulang, Batalkan, dan Hentikan pindah ke menu ⋯. Kartu sendiri bisa diketuk untuk membuka detail. Sekarang kartu terjadwal punya 4 tombol sejajar.</li>
+          <li><b>Status persiapan di kartu</b>: consent dan hitung mundur ke jam mulai, agar konselor tahu kenapa "Mulai" belum aktif tanpa membuka detail.</li>
+          <li><b>Tanda "Perlu perhatian"</b> di kartu bila formulir menunjukkan risiko.</li>
+          <li><b>Detail sesi</b>: ID Sesi/ID Booking dan "ID Klien" teknis disembunyikan; empat kotak metadata dijadikan satu baris; checklist persiapan.</li>
+          <li><b>Formulir klien</b>: ringkasan sekilas di atas (skrining risiko berwarna sesuai jawaban, skala sebagai bar 1–10, topik), lalu jawaban uraian sebagai akordeon dengan teks lebih besar (15px, line-height lega, lebar baris terbatas). Kelebihan & kekurangan berdampingan.</li>
+        </ol>
+      </div>
+      <div data-v="b">
+        <p class="font-bold text-violet-700">Saran 2 · Rombak besar</p>
+        <ol class="mt-2 list-decimal space-y-1 pl-5">
+          <li><b>Sorotan "Sedang berlangsung"</b> di atas dengan progres waktu dan satu tombol Selesaikan.</li>
+          <li><b>Master–detail</b> di desktop: linimasa ringkas per hari di kiri (jam, nama, satu status penting), panel detail di kanan. Tidak perlu bolak-balik halaman.</li>
+          <li><b>Panel detail ber-tab</b>: Ringkasan, Formulir, Persetujuan. Consent tampil langsung tanpa modal.</li>
+          <li><b>Bar aksi menempel</b> di bawah panel: aksi utama di kanan, aksi berisiko dipisah.</li>
+          <li>Butuh perubahan lebih besar pada <code>KonselorAktivitasPage.tsx</code> (±1.600 baris) dan pengujian ulang semua alur status, jadi lebih berisiko menjelang team testing.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const qs = new URLSearchParams(location.search);
+    let v = qs.get("v") === "b" ? "b" : "a";
+    let view = qs.get("view") === "detail" ? "detail" : "list";
+    function render() {
+      document.querySelectorAll("[data-v]").forEach((el) => {
+        const okV = el.dataset.v === v;
+        const okView = !el.dataset.view || el.dataset.view === view;
+        el.style.display = okV && okView ? (el.classList.contains("items-center") && !el.dataset.view ? "flex" : "block") : "none";
+      });
+      document.querySelectorAll(".v-btn").forEach((b) => b.className = `v-btn rounded-lg px-3 py-1.5 ${b.dataset.pickV === v ? "bg-white text-primary shadow-sm" : "text-slate-600"}`);
+      document.querySelectorAll(".view-btn").forEach((b) => b.className = `view-btn rounded-lg px-3 py-1.5 ${b.dataset.pickView === view ? "bg-white text-primary shadow-sm" : "text-slate-600"}`);
+      document.body.classList.toggle("show-notes", document.getElementById("notes").checked);
+    }
+    document.querySelectorAll(".v-btn").forEach((b) => b.onclick = () => { v = b.dataset.pickV; render(); });
+    document.querySelectorAll(".view-btn").forEach((b) => b.onclick = () => { view = b.dataset.pickView; render(); scrollTo(0, 0); });
+    document.querySelectorAll("[data-open-detail]").forEach((b) => b.addEventListener("click", () => { view = "detail"; render(); scrollTo(0, 0); }));
+    document.querySelectorAll("[data-back]").forEach((b) => b.onclick = () => { view = "list"; render(); });
+    document.getElementById("notes").onchange = render;
+    // menu ⋯
+    document.querySelectorAll(".menu-btn").forEach((b) => b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const m = b.nextElementSibling; const open = m.classList.contains("hidden");
+      document.querySelectorAll(".menu").forEach((x) => x.classList.add("hidden"));
+      if (open) m.classList.remove("hidden");
+    }));
+    document.addEventListener("click", () => document.querySelectorAll(".menu").forEach((x) => x.classList.add("hidden")));
+    // buka/tutup semua jawaban
+    document.querySelectorAll("[data-toggle-all]").forEach((b) => b.onclick = () => {
+      const all = [...document.querySelectorAll("[data-view=detail] details")];
+      const openAll = all.some((d) => !d.open);
+      all.forEach((d) => d.open = openAll);
+      b.textContent = openAll ? "Tutup semua jawaban" : "Buka semua jawaban";
+    });
+    // tab saran 2
+    const goTab = (t) => {
+      document.querySelectorAll(".b-tab").forEach((b) => b.className = `b-tab border-b-2 px-3 py-3 ${b.dataset.tab === t ? "border-primary text-primary" : "border-transparent text-gray-500"}`);
+      document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== t));
+    };
+    document.querySelectorAll(".b-tab").forEach((b) => b.onclick = () => goTab(b.dataset.tab));
+    document.querySelectorAll("[data-tab-go]").forEach((b) => b.onclick = () => goTab(b.dataset.tabGo));
+    render();
+  </script>
+</body>
+</html>

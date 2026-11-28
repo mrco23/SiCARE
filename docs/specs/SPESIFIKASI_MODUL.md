@@ -189,7 +189,8 @@ Keputusan hasil klarifikasi:
   6. Klien dapat membatalkan booking dengan alasan.
 * **<Aturan & Batasan>:**
   * Status booking: `waiting_confirmation`, `confirmed`, `rejected`, `reschedule_requested`, `cancelled`, `expired` (otomatis, tidak dapat dipilih pengguna).
-  * Sejak 2026-11-17 (migrasi `20261117120000`): maksimal 2 booking aktif (`waiting_confirmation`/`confirmed`/`reschedule_requested` yang belum selesai) per klien, dan klien tidak dapat memiliki dua booking aktif pada jam yang bentrok. Klien dapat membatalkan booking dari Aktivitas Klien; booking terkonfirmasi paling lambat 2 jam sebelum mulai.
+  * Sejak 2026-11-17 (migrasi `20261117120000`): klien tidak dapat memiliki dua permintaan/sesi aktif pada jam yang bentrok. Batas maksimal 2 permintaan aktif per klien dihapus 2026-11-28 (migrasi `20261128150000`); jumlah permintaan aktif tidak dibatasi selama jadwal tidak bertabrakan (slot konselor, jadwal konselor, dan jadwal klien). Klien dapat membatalkan booking dari Aktivitas Klien; booking terkonfirmasi paling lambat 2 jam sebelum mulai.
+  * Akses jawaban formulir awal (intake): konselor pemilik booking (daftar dan detail) dan, sejak 2026-11-28, klien pembuat booking hanya melalui `GET /bookings/:id` (ditampilkan di Riwayat klien → "Formulir yang kamu isi"). Daftar booking klien, anggota kelompok lain, admin, dan Kepala LMI tidak menerima jawaban intake.
   * Booking kelompok: setiap anggota selain perwakilan wajib memiliki nomor WhatsApp valid, tanpa nama atau nomor ganda.
   * Klien hanya boleh mengubah status ke `cancelled`, dari status `waiting_confirmation`, `confirmed`, atau `reschedule_requested`.
   * Konselor tidak boleh memakai status `cancelled` pada booking. Konselor hanya boleh menerima atau menolak dari `waiting_confirmation`, dan meminta jadwal ulang dari `waiting_confirmation` atau `confirmed`.

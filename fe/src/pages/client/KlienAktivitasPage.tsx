@@ -122,7 +122,7 @@ const cancelBlockReason = (session: Session, now: number): string | null => {
   if (!session.bookingId || now >= session.start.getTime()) return "Jadwal sudah lewat.";
   const confirmed = session.serverStatus === "scheduled";
   const pending = session.bookingStatus === "waiting_confirmation" || session.needsNewSlot;
-  if (!confirmed && !pending) return "Booking ini tidak dapat dibatalkan.";
+  if (!confirmed && !pending) return "Permintaan konseling ini tidak dapat dibatalkan.";
   if (confirmed && session.start.getTime() - now < CLIENT_CANCEL_CUTOFF_HOURS * 3_600_000) {
     return `Sesi terkonfirmasi hanya dapat dibatalkan paling lambat ${CLIENT_CANCEL_CUTOFF_HOURS} jam sebelum jadwal. Hubungi konselor bila mendesak.`;
   }
@@ -1100,10 +1100,10 @@ export default function KlienAktivitasPage() {
       // Sukses hanya setelah server mengonfirmasi pembatalan.
       await sicareApi.transitionBooking(cancelTarget.bookingId, { status: "cancelled", reason });
       setCancelTarget(null);
-      toast.success("Booking dibatalkan. Konselor sudah diberi tahu.");
+      toast.success("Permintaan konseling dibatalkan. Konselor sudah diberi tahu.");
       void refreshActivity();
     } catch (cause) {
-      setCancelError(cause instanceof Error ? cause.message : "Booking tidak dapat dibatalkan.");
+      setCancelError(cause instanceof Error ? cause.message : "Permintaan konseling tidak dapat dibatalkan.");
     } finally {
       setCancelSubmitting(false);
     }

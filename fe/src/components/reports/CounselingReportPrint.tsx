@@ -139,7 +139,7 @@ export default function CounselingReportPrint({ data }: { data: ReportPrintData 
             </tr>
           </thead>
           <tbody>
-            <tr><td>Total booking dan sesi</td><td className="rp-num">{data.totals.sessions}</td></tr>
+            <tr><td>Total permintaan dan sesi konseling</td><td className="rp-num">{data.totals.sessions}</td></tr>
             <tr><td>Sesi selesai</td><td className="rp-num">{data.totals.done}</td></tr>
             <tr><td>Sesi dibatalkan/ditolak</td><td className="rp-num">{data.totals.cancelled}</td></tr>
             <tr><td>Konseling individu selesai</td><td className="rp-num">{data.individual.done}</td></tr>
@@ -277,7 +277,7 @@ export default function CounselingReportPrint({ data }: { data: ReportPrintData 
             <table className="rp-table">
               <thead>
                 <tr>
-                  <th>ID Booking</th>
+                  <th>ID Permintaan</th>
                   <th>Tanggal</th>
                   <th>Jenis</th>
                   <th>Konselor</th>

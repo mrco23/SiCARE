@@ -98,7 +98,7 @@ test("all 8 templates render without errors and contain required operational fie
     assert.equal(typeof text, "string");
     assert.ok(text.length > 50);
     assert.match(text, /Halo /);
-    assert.match(text, /Nomor Booking: #SC-/);
+    assert.match(text, /Nomor Permintaan: #SC-/);
     assert.match(text, /SiCARE/);
 
     // Strict privacy assurance: no clinical/intake fields

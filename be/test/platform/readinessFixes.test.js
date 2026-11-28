@@ -559,10 +559,26 @@ test("migration 20261117120000 uses WITA dates, client limits, and template-inde
   assert.doesNotMatch(sql, /ic\.consent_template_id = v_active_template\.id;/);
 });
 
-test("new booking error codes map to 409", async () => {
+test("client overlap maps to 409; the 2-active-request limit is gone (2026-11-28)", async () => {
   const source = readFileSync(new URL("../../src/lib/domainRpc.js", import.meta.url), "utf8");
   assert.match(source, /BOOKING_CLIENT_OVERLAP: \[409/);
-  assert.match(source, /BOOKING_CLIENT_LIMIT_REACHED: \[409/);
+  assert.doesNotMatch(source, /BOOKING_CLIENT_LIMIT_REACHED/);
+});
+
+test("migration 20261128150000 removes the per-client limit but keeps overlap checks", () => {
+  const sql = readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261128150000_sicare_remove_client_request_limit.sql",
+      import.meta.url
+    ),
+    "utf8"
+  );
+  assert.doesNotMatch(sql, /BOOKING_CLIENT_LIMIT_REACHED/);
+  assert.doesNotMatch(sql, /\) >= 2 then/);
+  assert.match(sql, /message = 'BOOKING_CLIENT_OVERLAP'/);
+  assert.match(sql, /message = 'BOOKING_SLOT_UNAVAILABLE'/);
+  assert.doesNotMatch(sql, /detail booking/);
+  assert.match(sql, /Pilih jadwal pengganti pada detail permintaan konseling\./);
 });
 
 test("sign-up errors map to specific causes instead of one generic 400", async () => {

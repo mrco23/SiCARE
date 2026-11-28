@@ -194,3 +194,39 @@ test("attachIntakeAnswersForCounselor attaches answers for counselor role and le
   await attachIntakeAnswersForCounselor(neverCalledClient, { app_role: "client" }, clientBookings);
   assert.equal(clientBookings[0].intake_answers, undefined);
 });
+
+test("client gets their own intake only when includeOwnClient is set (booking detail, 2026-11-28)", async () => {
+  const mockClient = {
+    from(table) {
+      assert.equal(table, "booking_intakes");
+      return {
+        select: () => ({
+          in: async (_column, ids) => ({
+            data: ids.includes("book-1") ? [{ booking_id: "book-1", answers: validIntake }] : [],
+            error: null,
+          }),
+        }),
+      };
+    },
+  };
+
+  const own = { id: "book-1", client_id: "client-1" };
+  await attachIntakeAnswersForCounselor(mockClient, { app_role: "client", id: "client-1" }, own, { includeOwnClient: true });
+  assert.deepEqual(own.intake_answers, validIntake);
+
+  // Lists (no includeOwnClient) still never return intake to clients.
+  const listed = [{ id: "book-1", client_id: "client-1" }];
+  const neverCalled = { from: () => { throw new Error("should not query for client lists"); } };
+  await attachIntakeAnswersForCounselor(neverCalled, { app_role: "client", id: "client-1" }, listed);
+  assert.equal(listed[0].intake_answers, undefined);
+
+  // A booking that is not the client's own is never filled in.
+  const foreign = { id: "book-1", client_id: "someone-else" };
+  await attachIntakeAnswersForCounselor(mockClient, { app_role: "client", id: "client-1" }, foreign, { includeOwnClient: true });
+  assert.equal(foreign.intake_answers, undefined);
+
+  // Other roles (e.g. admin) never get intake through this helper.
+  const adminView = { id: "book-1", client_id: "client-1" };
+  await attachIntakeAnswersForCounselor(neverCalled, { app_role: "admin", id: "admin-1" }, adminView, { includeOwnClient: true });
+  assert.equal(adminView.intake_answers, undefined);
+});

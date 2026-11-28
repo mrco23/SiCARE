@@ -326,7 +326,7 @@ test("B5. Database-backed state validation rejects removed participant and cance
         supabaseClient: mockCancelledClient,
       });
     },
-    /Booking konseling telah dibatalkan/i,
+    /Permintaan konseling telah dibatalkan/i,
     "Cancelled booking must reject guest capability session"
   );
 });

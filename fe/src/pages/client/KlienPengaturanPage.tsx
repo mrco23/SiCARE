@@ -465,7 +465,7 @@ export default function KlienPengaturanPage() {
                 onChange={(e164) => update("phone", e164)}
               />
               <p className="mt-1.5 text-[11px] text-gray-400">
-                Semua klien menerima konfirmasi booking dan pengingat jadwal konseling via
+                Semua klien menerima konfirmasi permintaan konseling dan pengingat jadwal konseling via
                 WhatsApp ke nomor ini.
               </p>
             </Field>

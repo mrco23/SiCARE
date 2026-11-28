@@ -64,7 +64,7 @@ export const steps: GuideStep[] = [
     no: "03",
     icon: CalendarPlus,
     tag: "Individu · Kelompok",
-    title: "Booking Sesi Konseling",
+    title: "Ajukan Sesi Konseling",
     side: "right",
     numClass: "text-[72px] right-0 -top-[76px] md:top-auto md:-bottom-14 md:-right-6",
     desc: "Tentukan konselor yang sesuai, pilih ketersediaan waktu konselor, dan ajukan permohonan sesi individu maupun kelompok.",

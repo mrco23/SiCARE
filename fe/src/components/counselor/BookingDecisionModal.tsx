@@ -113,7 +113,7 @@ export function BookingDecisionModal({
       } else if (err instanceof Error) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("Gagal memproses keputusan booking. Silakan coba lagi.");
+        setErrorMessage("Gagal memproses keputusan permintaan konseling. Silakan coba lagi.");
       }
     } finally {
       setSubmitting(false);

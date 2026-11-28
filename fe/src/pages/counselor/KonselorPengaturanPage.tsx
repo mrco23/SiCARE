@@ -784,7 +784,7 @@ export default function KonselorPengaturanPage() {
                     onChange={(e164) => update("phone", e164)}
                   />
                   <p className="mt-1 text-[11px] text-gray-400">
-                    Tidak ditampilkan ke klien. Dipakai untuk notifikasi WhatsApp permintaan booking dan pengingat jadwal.
+                    Tidak ditampilkan ke klien. Dipakai untuk notifikasi WhatsApp permintaan konseling dan pengingat jadwal.
                   </p>
                 </Field>
 

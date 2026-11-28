@@ -141,7 +141,7 @@ export async function processOutboxJob({
       await supa.from("whatsapp_outbox").update({
         status: "cancelled",
         last_error_code: "REMINDER_NOT_APPLICABLE",
-        last_error_message: "Booking atau sesi sudah tidak terjadwal. Pengingat dibatalkan.",
+        last_error_message: "Permintaan atau sesi konseling sudah tidak terjadwal. Pengingat dibatalkan.",
         error_category: "permanent",
         locked_by: null,
         lease_expires_at: null,
@@ -314,7 +314,7 @@ export async function processOutboxJob({
             await supa.from("whatsapp_outbox").update({
               status: "cancelled",
               last_error_code: "BOOKING_CANCELLED",
-              last_error_message: `Booking konseling berstatus ${bookingRecord.status}. Pengiriman dibatalkan.`,
+              last_error_message: `Permintaan konseling berstatus ${bookingRecord.status}. Pengiriman dibatalkan.`,
               error_category: "permanent",
               locked_by: null,
               lease_expires_at: null,

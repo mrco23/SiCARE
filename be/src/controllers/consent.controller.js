@@ -92,7 +92,7 @@ export const consentController = {
     const myParticipant = participants.find((p) => p.user_id === authUser.id);
 
     if (!myParticipant) {
-      throw new HttpError(404, "PARTICIPANT_NOT_FOUND", "Anda tidak terdaftar sebagai peserta dalam booking ini.");
+      throw new HttpError(404, "PARTICIPANT_NOT_FOUND", "Anda tidak terdaftar sebagai peserta dalam sesi konseling ini.");
     }
 
     const { consent } = await initializeConsentForParticipant({

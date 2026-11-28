@@ -33,8 +33,8 @@ export const bookingRepository = {
         : query.eq("counselor_id", profile.id)
       ).maybeSingle();
     });
-    if (error) supabaseError(error, "Booking tidak dapat dibaca.");
-    if (!data) throw new HttpError(404, "BOOKING_NOT_FOUND", "Booking tidak ditemukan.");
+    if (error) supabaseError(error, "Permintaan konseling tidak dapat dibaca.");
+    if (!data) throw new HttpError(404, "BOOKING_NOT_FOUND", "Permintaan konseling tidak ditemukan.");
     return data;
   },
 
@@ -56,7 +56,7 @@ export const bookingRepository = {
       }
       return query;
     });
-    if (error) supabaseError(error, "Daftar booking tidak dapat dibaca.");
+    if (error) supabaseError(error, "Daftar permintaan konseling tidak dapat dibaca.");
     return data ?? [];
   },
 
@@ -90,7 +90,7 @@ export const bookingRepository = {
       .eq("id", bookingId)
       .eq("client_id", clientId)
       .maybeSingle();
-    if (error) supabaseError(error, "Booking asal tidak dapat dibaca.");
+    if (error) supabaseError(error, "Permintaan konseling asal tidak dapat dibaca.");
     return data ?? null;
   },
 

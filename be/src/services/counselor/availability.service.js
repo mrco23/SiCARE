@@ -52,11 +52,11 @@ export const counselorAvailabilityService = {
     if (error) {
       const message = error.message ?? "";
       if (message.includes("AVAILABILITY_OVERLAP"))
-        throw new HttpError(409, "AVAILABILITY_OVERLAP", "Jadwal bertabrakan dengan jadwal atau booking lain.");
+        throw new HttpError(409, "AVAILABILITY_OVERLAP", "Jadwal bertabrakan dengan jadwal atau permintaan konseling lain.");
       if (message.includes("AVAILABILITY_NOT_FOUND"))
         throw new HttpError(404, "AVAILABILITY_NOT_FOUND", "Jadwal tidak ditemukan.");
       if (message.includes("AVAILABILITY_BOOKED"))
-        throw new HttpError(409, "AVAILABILITY_BOOKED", "Jadwal sudah memiliki booking aktif dan tidak dapat diubah.");
+        throw new HttpError(409, "AVAILABILITY_BOOKED", "Jadwal sudah memiliki permintaan konseling aktif dan tidak dapat diubah.");
       if (message.includes("AVAILABILITY_PERIOD_INVALID"))
         throw new HttpError(400, "AVAILABILITY_PERIOD_INVALID", "Periode akademik tidak valid atau tanggal jadwal di luar periode.");
       if (message.includes("AVAILABILITY_TIME_INVALID"))
@@ -95,7 +95,7 @@ export const counselorAvailabilityService = {
       if ((error.message ?? "").includes("AVAILABILITY_NOT_FOUND"))
         throw new HttpError(404, "AVAILABILITY_NOT_FOUND", "Jadwal tidak ditemukan.");
       if ((error.message ?? "").includes("AVAILABILITY_BOOKED"))
-        throw new HttpError(409, "AVAILABILITY_BOOKED", "Jadwal memiliki booking aktif dan tidak dapat dibatalkan.");
+        throw new HttpError(409, "AVAILABILITY_BOOKED", "Jadwal memiliki permintaan konseling aktif dan tidak dapat dibatalkan.");
       if ((error.message ?? "").includes("AVAILABILITY_FORBIDDEN"))
         throw new HttpError(403, "AVAILABILITY_FORBIDDEN", "Akun tidak berhak mengelola jadwal ini.");
       supabaseError(error, "Jadwal tidak dapat dibatalkan.");

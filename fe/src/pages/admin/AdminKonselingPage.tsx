@@ -1154,7 +1154,7 @@ export default function AdminKonselingPage() {
               Detail Jadwal & Sesi
             </p>
             <h4 className="text-base font-bold">
-              {sesi ? `Booking #${sesi.shortId}` : ""}
+              {sesi ? `Permintaan #${sesi.shortId}` : ""}
             </h4>
           </div>
           <button
@@ -1241,7 +1241,7 @@ export default function AdminKonselingPage() {
                 Riwayat Sistem
               </p>
               <ol className="space-y-2 border-l-2 border-slate-100 pl-4 text-xs">
-                <li>{fmtDT(sesi.createdAt)} · Permintaan booking tercatat</li>
+                <li>{fmtDT(sesi.createdAt)} · Permintaan konseling tercatat</li>
                 <li>
                   {fmtDT(sesi.start)} · Status saat ini: {sesi.statusLabel}
                 </li>

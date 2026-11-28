@@ -13,7 +13,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Download,
   Eye,
   EyeOff,
   FileSignature,
@@ -62,6 +61,7 @@ import {
   type CounselorHistoryPeriod as PeriodKey,
 } from "../../features/counselor/history/historySelectors";
 import { counselorApi } from "../../lib/counselorApi";
+import { SignedConsentViewerModal } from "../../components/consent/SignedConsentViewerModal";
 import CounselorSessionReportPrint from "../../components/reports/CounselorSessionReportPrint";
 import type {
   BookingRecordBaseDto,
@@ -85,6 +85,8 @@ export interface ClientSession {
   followUp: string | null;
   intake: ClientIntake | null;
   participants: { id: string; name: string }[];
+  /** ID permintaan konseling (booking) untuk memuat informed consent bertanda tangan. */
+  bookingId: string;
 }
 
 export interface Client {
@@ -135,7 +137,6 @@ const YN_PILL: Record<IntakeAnswer, string> = {
   Tidak: "bg-emerald-50 text-emerald-700 ring-emerald-200",
 };
 
-const CONSENT_PDF_URL = "/informed-consent.pdf";
 
 
 function historyStatusClass(status: string): string {
@@ -341,6 +342,9 @@ function SessionDetailView({
     session.participants[0]?.id ?? "",
   );
   const notesDirty = NOTE_TABS.some((t) => draft[t.key] !== saved[t.key]);
+  // Catatan yang sudah tersimpan dikunci (2026-11-28); hanya sesi selesai tanpa catatan yang dapat diisi sekali.
+  const notesLocked = NOTE_TABS.some((t) => saved[t.key].trim() !== "");
+  const canSaveNotes = draft.konselor.trim() !== "" && draft.klien.trim() !== "";
   const noteValue = draft[tab];
   const isGroup = session.format === "Kelompok";
 
@@ -469,8 +473,11 @@ function SessionDetailView({
 
         <div role="tabpanel" className="p-4 sm:p-6">
           <p className="mb-3 text-xs text-gray-500">{activeTab.hint}</p>
-          {isCompleted ? (
+          {isCompleted && !notesLocked ? (
             <>
+              <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Catatan konselor dan catatan untuk klien wajib diisi. Setelah disimpan, catatan tidak dapat diubah lagi.
+              </p>
               <textarea
                 value={noteValue}
                 rows={6}
@@ -490,7 +497,7 @@ function SessionDetailView({
                 )}
                 <button
                   type="button"
-                  disabled={savingNotes || !notesDirty}
+                  disabled={savingNotes || !notesDirty || !canSaveNotes}
                   onClick={() => void saveNotes()}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
                 >
@@ -500,7 +507,15 @@ function SessionDetailView({
               </div>
             </>
           ) : (
-            <NoteText value={noteValue} emptyText={activeTab.empty} />
+            <>
+              <NoteText value={noteValue} emptyText={activeTab.empty} />
+              {notesLocked && (
+                <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-gray-500">
+                  <Lock className="h-3.5 w-3.5" />
+                  Catatan sudah tersimpan dan tidak dapat diubah.
+                </p>
+              )}
+            </>
           )}
         </div>
       </section>
@@ -577,6 +592,7 @@ export default function KonselorRiwayatPage() {
   const [detailUid, setDetailUid] = useState<string | null>(null);
   const [noteTab, setNoteTab] = useState<NoteTab>("konselor");
   const [consentUid, setConsentUid] = useState<string | null>(null);
+  const closeConsent = useCallback(() => setConsentUid(null), []);
   const [report, setReport] = useState<CounselorSessionReportDto | null>(null);
   const [printing, setPrinting] = useState(false);
 
@@ -673,6 +689,7 @@ export default function KonselorRiwayatPage() {
         client.sessions.push({
           id: Number(s.id.replace(/\D/g, "").slice(0, 8)) || Date.now(),
           uid: s.id,
+          bookingId: s.booking_id,
           code: sessionCode(s.id),
           topic: b?.group_name
             ? `Konseling Kelompok: ${b.group_name}`
@@ -1495,73 +1512,13 @@ export default function KonselorRiwayatPage() {
         </div>
       )}
 
-      {/* ================= MODAL LIHAT INFORMED CONSENT ================= */}
+      {/* ================= MODAL LIHAT INFORMED CONSENT (dokumen bertanda tangan) ================= */}
       {hasAccess && selected && consentSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c2619]/45 p-4 backdrop-blur-[2px]">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="consent-view-title"
-            className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-5">
-              <div>
-                <h2
-                  id="consent-view-title"
-                  className="text-lg font-bold text-gray-900"
-                >
-                  Informed Consent
-                </h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  {selected.name} · {fmtDate(consentSession.date)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setConsentUid(null)}
-                aria-label="Tutup informed consent"
-                className="rounded-lg p-2 hover:bg-gray-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <object
-                data={`${CONSENT_PDF_URL}#toolbar=0&navpanes=0`}
-                type="application/pdf"
-                className="h-[55vh] w-full"
-                aria-label="Dokumen informed consent"
-              >
-                <div className="p-6 text-center text-sm text-gray-600">
-                  Browser tidak dapat menampilkan PDF.{" "}
-                  <a
-                    href={CONSENT_PDF_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold text-primary underline"
-                  >
-                    Buka dokumen di tab baru
-                  </a>
-                </div>
-              </object>
-              <p className="border-t border-gray-200 p-5 text-sm text-gray-600">
-                Ini adalah dokumen informed consent resmi SiCARE. Riwayat
-                persetujuan dan status persetujuan disimpan dalam rekam medis
-                terproteksi.
-              </p>
-            </div>
-            <div className="flex justify-end border-t border-gray-200 p-5">
-              <a
-                href={CONSENT_PDF_URL}
-                download="informed-consent.pdf"
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark"
-              >
-                <Download className="h-4 w-4" />
-                Unduh PDF
-              </a>
-            </div>
-          </section>
-        </div>
+        <SignedConsentViewerModal
+          bookingId={consentSession.bookingId}
+          subtitle={`${selected.name} · ${fmtDate(consentSession.date)}`}
+          onClose={closeConsent}
+        />
       )}
 
     </PageContainer>

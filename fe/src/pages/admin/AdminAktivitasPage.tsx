@@ -23,7 +23,7 @@ type TimeFilter = "all" | "today" | "7d" | "30d";
 
 const ENTITY_TABS: { key: EntityFilter; label: string }[] = [
   { key: "all", label: "Semua Aktivitas" },
-  { key: "booking", label: "Booking" },
+  { key: "booking", label: "Permintaan" },
   { key: "session", label: "Sesi Konseling" },
   { key: "feedback", label: "Feedback" },
 ];
@@ -38,7 +38,7 @@ const ENTITY_META: Record<
   }
 > = {
   booking: {
-    label: "Booking Konseling",
+    label: "Permintaan Konseling",
     badgeClass: "border-sky-200 bg-sky-50 text-sky-700",
     href: "/admin/konseling",
     hrefLabel: "Buka Monitoring",
@@ -126,7 +126,7 @@ function formatDateTime(iso: string): string {
 function describeActivity(item: AdminActivityDto): string {
   const statusInfo = STATUS_LABELS[item.status]?.label ?? item.status;
   if (item.entity_type === "booking") {
-    return `Permintaan booking konseling diperbarui ke status "${statusInfo}".`;
+    return `Permintaan konseling diperbarui ke status "${statusInfo}".`;
   }
   if (item.entity_type === "session") {
     return `Sesi konseling diperbarui ke status "${statusInfo}".`;
@@ -254,7 +254,7 @@ export default function AdminActivityPage() {
     <PageContainer role="admin">
       <PageHeader
         title="Log Aktivitas Sistem"
-        description="Pantau pembaruan terbaru pada permintaan booking, sesi konseling, dan moderasi feedback klien."
+        description="Pantau pembaruan terbaru pada permintaan konseling, sesi konseling, dan moderasi feedback klien."
         refresh={{ onClick: () => void handleRefresh(), loading }}
       />
 
@@ -294,7 +294,7 @@ export default function AdminActivityPage() {
         <div className="flex items-center justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Booking
+              Permintaan
             </p>
             <h3 className="mt-1 text-3xl font-bold text-slate-800">
               {counts.booking}

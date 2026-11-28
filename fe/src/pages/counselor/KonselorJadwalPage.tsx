@@ -6,7 +6,6 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Info,
   Loader2,
   Plus,
   Trash2,
@@ -21,6 +20,7 @@ import {
   SkeletonList,
   useToast,
 } from "../../components/shared";
+import { CancelSessionModal } from "../../components/counselor/CancelSessionModal";
 import {
   formatAcademicPeriodLabel,
   formatBookingClientTitle,
@@ -163,14 +163,13 @@ export default function KonselorJadwalPage() {
   const [editorText, setEditorText] = useState("09.00");
   const [editorError, setEditorError] = useState<string | null>(null);
 
-  const [cancelSessionReason, setCancelSessionReason] = useState("");
+  // Pembatalan sesi memakai CancelSessionModal yang sama dengan halaman Aktivitas.
   const [cancelSessionTarget, setCancelSessionTarget] = useState<{
     sessionId: string;
     clientLabel: string;
     dateKey: string;
     start: number;
   } | null>(null);
-  const [cancelSubmitting, setCancelSubmitting] = useState(false);
 
   const fetchScheduleData = useCallback(async () => {
     const [availRes, bookingsRes, sessionsRes, periodsRes] = await Promise.all([
@@ -469,32 +468,18 @@ export default function KonselorJadwalPage() {
     }
   };
 
-  const handleConfirmCancelSession = async () => {
-    if (!cancelSessionTarget || cancelSubmitting) return;
-    const reason = cancelSessionReason.trim();
-    if (reason.length < 3) {
-      toast.error("Tuliskan alasan pembatalan (minimal 3 karakter) agar klien mengetahuinya.");
-      return;
-    }
-    setCancelSubmitting(true);
+  const handleSessionCancelled = async () => {
+    if (!cancelSessionTarget) return;
+    const label = cancelSessionTarget.clientLabel;
+    setCancelSessionTarget(null);
+    toast.success(`Sesi dengan ${label} berhasil dibatalkan dan ketersediaan telah dibuka kembali.`);
     try {
-      await sicareApi.transitionSession(cancelSessionTarget.sessionId, {
-        status: "cancelled",
-        reason,
-      });
-      setCancelSessionTarget(null);
-      setCancelSessionReason("");
-      toast.success(`Sesi dengan ${cancelSessionTarget.clientLabel} berhasil dibatalkan dan ketersediaan telah dibuka kembali.`);
       const fresh = await fetchScheduleData();
       setRawSlots(fresh.slots);
       setBookings(fresh.bookings);
       setSessions(fresh.sessions);
-    } catch (err: unknown) {
-      toast.error(err instanceof ApiError
-            ? err.message
-            : "Gagal membatalkan sesi konseling.");
-    } finally {
-      setCancelSubmitting(false);
+    } catch {
+      // Pembatalan sudah dikonfirmasi server; kalender diperbarui saat muat ulang berikutnya.
     }
   };
 
@@ -759,7 +744,7 @@ export default function KonselorJadwalPage() {
                             }
                             className="text-xs font-semibold text-red-600"
                           >
-                            <IconLabel icon={XCircle}>Batalkan tanpa jadwal ulang</IconLabel>
+                            <IconLabel icon={XCircle}>Batalkan sesi</IconLabel>
                           </button>
                         </div>
                       )}
@@ -987,7 +972,7 @@ export default function KonselorJadwalPage() {
                             }
                             className="mt-1 text-[11px] font-semibold text-red-600 hover:underline"
                           >
-                            Batalkan tanpa jadwal ulang
+                            Batalkan sesi
                           </button>
                         )}
                       </div>
@@ -1148,7 +1133,7 @@ export default function KonselorJadwalPage() {
 
             {editor.isBooked && (
               <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3.5 text-xs text-blue-900">
-                <p className="font-bold">Ketersediaan Terhubung dengan Booking Aktif</p>
+                <p className="font-bold">Ketersediaan Terhubung dengan Permintaan Konseling Aktif</p>
                 <p className="mt-1 leading-relaxed text-blue-800">
                   Pemohon: <strong>{editor.clientLabel ?? "Klien"}</strong> (Status:{" "}
                   <code>{editor.bookingStatus ?? "booked"}</code>). Ketersediaan yang sudah
@@ -1241,7 +1226,7 @@ export default function KonselorJadwalPage() {
                     }}
                     className="rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
                   >
-                    <IconLabel icon={XCircle}>Batalkan tanpa jadwal ulang</IconLabel>
+                    <IconLabel icon={XCircle}>Batalkan sesi</IconLabel>
                   </button>
                 )}
 
@@ -1290,93 +1275,20 @@ export default function KonselorJadwalPage() {
         </div>
       )}
 
-      {/* ==================== MODAL KONFIRMASI BATALKAN SESI ==================== */}
+      {/* ==================== MODAL BATALKAN SESI (sama dengan halaman Aktivitas) ==================== */}
       {cancelSessionTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0c2619]/45 backdrop-blur-[2px] sm:items-center sm:p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !cancelSubmitting) {
-              setCancelSessionTarget(null);
-            }
+        <CancelSessionModal
+          target={{
+            sessionId: cancelSessionTarget.sessionId,
+            clientLabel: cancelSessionTarget.clientLabel,
+            scheduleLabel: `${dateLabel(cancelSessionTarget.dateKey)} · ${fmt(cancelSessionTarget.start)} – ${fmt(
+              cancelSessionTarget.start + SESSION,
+            )} WITA`,
+            ongoing: false,
           }}
-        >
-          <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-2xl sm:pb-6">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-gray-900">
-                  Batalkan Tanpa Jadwal Ulang?
-                </h2>
-                <p className="mt-1 text-xs text-gray-500">
-                  {cancelSessionTarget.clientLabel} ·{" "}
-                  {dateLabel(cancelSessionTarget.dateKey)} (
-                  {fmt(cancelSessionTarget.start)} –{" "}
-                  {fmt(cancelSessionTarget.start + SESSION)})
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={cancelSubmitting}
-                onClick={() => setCancelSessionTarget(null)}
-                aria-label="Tutup"
-                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
-              <div className="flex items-start gap-2">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                <span>
-                  Sesi dan booking akan ditandai <strong>dibatalkan</strong> dan ketersediaan
-                  ini dibuka kembali. Klien <strong>tidak</strong> ditawari jadwal pengganti.
-                  Bila Anda hanya berhalangan, gunakan <strong>Jadwal Ulang</strong> di halaman
-                  Aktivitas agar klien cukup memilih jam baru.
-                </span>
-              </div>
-            </div>
-
-            <label className="mt-4 block text-xs font-semibold text-gray-900">
-              Alasan pembatalan <span className="text-red-600">*</span>
-              <textarea
-                value={cancelSessionReason}
-                onChange={(event) => setCancelSessionReason(event.target.value)}
-                maxLength={1000}
-                rows={3}
-                disabled={cancelSubmitting}
-                placeholder="Contoh: Kasus ini kami rujuk ke psikolog klinis untuk penanganan lanjutan."
-                className="mt-2 w-full rounded-xl border border-gray-300 p-3 text-sm font-normal outline-none focus:border-[#064E3B] focus:ring-4 focus:ring-[#064E3B]/15"
-              />
-              <span className="mt-1 block font-normal text-gray-500">
-                Alasan ini dikirim ke klien. Jangan tuliskan isi konseling.
-              </span>
-            </label>
-
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={cancelSubmitting}
-                onClick={() => setCancelSessionTarget(null)}
-                className="rounded-xl border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-              >
-                Kembali
-              </button>
-              <button
-                type="button"
-                disabled={cancelSubmitting}
-                onClick={() => void handleConfirmCancelSession()}
-                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {cancelSubmitting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <XCircle className="h-3.5 w-3.5" />
-                )}
-                Ya, Batalkan Sesi
-              </button>
-            </div>
-          </div>
-        </div>
+          onClose={() => setCancelSessionTarget(null)}
+          onCancelled={handleSessionCancelled}
+        />
       )}
     </PageContainer>
   );

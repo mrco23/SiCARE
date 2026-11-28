@@ -358,7 +358,7 @@ export default function KonselorPermintaanPage() {
                       </Badge>
                     </div>
                     <p className="mt-1 text-xs text-gray-500">
-                      ID Booking: <code className="font-mono">{selectedBooking.id}</code> · Diajukan{" "}
+                      ID Permintaan: <code className="font-mono">{selectedBooking.id}</code> · Diajukan{" "}
                       {formatIsoShortDateId(selectedBooking.created_at)}
                     </p>
                   </div>
@@ -578,7 +578,7 @@ export default function KonselorPermintaanPage() {
                   type="text"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Cari ID booking, ID klien, nama kelompok, atau peserta..."
+                  placeholder="Cari ID permintaan, ID klien, nama kelompok, atau peserta..."
                   className="w-full rounded-xl border border-gray-200 py-2.5 pl-10 pr-9 text-sm outline-none focus:border-[#064E3B] focus:ring-2 focus:ring-[#064E3B]/15"
                 />
                 {searchQuery && (
@@ -645,7 +645,7 @@ export default function KonselorPermintaanPage() {
 
             {/* Content List */}
             {loading ? (
-              <SkeletonList rows={5} label="Memuat daftar permintaan booking dari server..." />
+              <SkeletonList rows={5} label="Memuat daftar permintaan konseling dari server..." />
             ) : filteredBookings.length === 0 ? (
               <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-xs">
                 <FileText className="mx-auto h-10 w-10 text-gray-300" />

@@ -16,20 +16,26 @@ function getClient() {
 }
 
 /**
- * Attaches `intake_answers` to each booking, but only for the counselor who owns it
- * (SOP decision, 2026-11-13). Clients never get their own intake echoed back here;
- * bookingRepository already filtered these bookings to counselor_id = authProfile.id,
- * so no extra ownership check is needed before reading booking_intakes.
+ * Attaches `intake_answers` to each booking for the counselor who owns it (SOP decision,
+ * 2026-11-13). With `includeOwnClient`, the client who created the booking also gets their own
+ * answers back (user decision 2026-11-28: Riwayat shows the form the client filled in) — only
+ * used for the booking detail endpoint, never for lists. bookingRepository already filtered these
+ * bookings to counselor_id / client_id = authProfile.id, so no extra ownership check is needed
+ * before reading booking_intakes. Group members other than the creator never reach this path.
  *
  * Fails open: if the lookup errors (e.g. migration 20261113130000 not applied yet, so
  * booking_intakes doesn't exist in this environment), bookings/sessions must still load.
- * `intake_answers` is simply left unset for every booking in that case, same as it would
- * be for a client's own request.
+ * `intake_answers` is simply left unset for every booking in that case.
  */
-export async function attachIntakeAnswersForCounselor(client, authProfile, bookings) {
-  if (authProfile.app_role !== "counselor") return bookings;
-  const list = Array.isArray(bookings) ? bookings : [bookings];
-  const bookingIds = list.filter(Boolean).map((b) => b.id);
+export async function attachIntakeAnswersForCounselor(client, authProfile, bookings, { includeOwnClient = false } = {}) {
+  const isCounselor = authProfile.app_role === "counselor";
+  const isOwnClient = includeOwnClient && authProfile.app_role === "client";
+  if (!isCounselor && !isOwnClient) return bookings;
+  const list = (Array.isArray(bookings) ? bookings : [bookings]).filter(
+    // Counselor lists are already scoped by the repository; the client path double-checks ownership.
+    (b) => b && (isCounselor || b.client_id === authProfile.id),
+  );
+  const bookingIds = list.map((b) => b.id);
   try {
     const answersByBookingId = await bookingRepository.findIntakeAnswersByBookingIds(client, bookingIds);
     for (const booking of list) {
@@ -130,13 +136,13 @@ export const bookingService = {
 
   /**
    * "Ajukan jadwal baru" (2026-11-28): booking baru dengan konselor yang sama memakai
-   * sicare_create_booking (aturan slot, periode, bentrok, dan batas 2 booking aktif tetap berlaku),
+   * sicare_create_booking (aturan slot, periode, dan bentrok tetap berlaku),
    * lalu menyalin jawaban form awal. Booking asal tidak diubah.
    */
   async rebookBooking({ authUser, authProfile, sourceBookingId, availabilitySlotId }) {
     const client = getClient();
     const source = await bookingRepository.findRebookSource(client, sourceBookingId, authUser.id);
-    if (!source) throw new HttpError(404, "BOOKING_NOT_FOUND", "Booking tidak ditemukan.");
+    if (!source) throw new HttpError(404, "BOOKING_NOT_FOUND", "Permintaan konseling tidak ditemukan.");
 
     const ineligible = rebookIneligibleReason(source, Date.now());
     if (ineligible) throw new HttpError(409, ineligible.code, ineligible.message);
@@ -188,7 +194,7 @@ export const bookingService = {
   async getBookingDetail({ authProfile, bookingId }) {
     const client = getClient();
     const booking = await bookingRepository.findById(client, bookingId, authProfile);
-    await attachIntakeAnswersForCounselor(client, authProfile, booking);
+    await attachIntakeAnswersForCounselor(client, authProfile, booking, { includeOwnClient: true });
     return booking;
   },
 
@@ -205,7 +211,7 @@ export const bookingService = {
         p_group_name: input.group_name ?? null,
         p_participants: input.participants,
       },
-      "Booking tidak dapat dibuat.",
+      "Permintaan konseling tidak dapat dibuat.",
     );
 
     await writeAudit({
@@ -289,7 +295,7 @@ export const bookingService = {
         throw new HttpError(
           409,
           "BOOKING_CANCEL_CUTOFF_PASSED",
-          `Booking terkonfirmasi hanya dapat dibatalkan paling lambat ${CLIENT_CANCEL_CUTOFF_HOURS} jam sebelum jadwal. Hubungi konselor bila ada keperluan mendesak.`,
+          `Sesi konseling yang sudah dikonfirmasi hanya dapat dibatalkan paling lambat ${CLIENT_CANCEL_CUTOFF_HOURS} jam sebelum jadwal. Hubungi konselor bila ada keperluan mendesak.`,
         );
       }
     }
@@ -304,7 +310,7 @@ export const bookingService = {
         p_reason: input.reason ?? null,
         p_room: input.room ?? null,
       },
-      "Status booking tidak dapat diperbarui.",
+      "Status permintaan konseling tidak dapat diperbarui.",
     );
 
     if (input.status === "confirmed") {

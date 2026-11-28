@@ -606,7 +606,7 @@ function Counselors({ counselors }: { counselors: PublicCounselor[] }) {
             Ayo Bertemu dengan Konselor Anda!
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-[#1b1b1b] sm:text-sm md:text-base">
-            Lihat bagaimana proses booking konseling di SiCARE dan temukan
+            Lihat bagaimana proses permintaan konseling di SiCARE dan temukan
             langkah yang sesuai untukmu.
           </p>
         </div>
@@ -869,7 +869,7 @@ export default function HomePage() {
                 </li>
                 <li className="inline-flex items-center gap-1.5">
                   <CalendarDays className="h-3.5 w-3.5 text-emerald-300" />
-                  Booking online
+                  Pengajuan online
                 </li>
               </ul>
             </div>
@@ -987,7 +987,7 @@ function Panduan() {
           Semua Dimulai dari Sini
         </h2>
         <p className="mx-auto mt-2 max-w-xl text-xs text-[#1b1b1b] sm:text-sm md:text-base">
-          Lihat bagaimana proses booking konseling di SiCARE dan temukan langkah
+          Lihat bagaimana proses permintaan konseling di SiCARE dan temukan langkah
           yang sesuai untukmu.
         </p>
 

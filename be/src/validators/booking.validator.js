@@ -88,7 +88,7 @@ export const createBookingSchema = z.object({
 }).strict().superRefine((input, context) => {
   if (input.service_type === "individual") {
     if (input.group_name != null || input.participants.length !== 0) {
-      context.addIssue({ code: "custom", message: "Booking individual tidak boleh memiliki data kelompok.", path: ["participants"] });
+      context.addIssue({ code: "custom", message: "Permintaan konseling individu tidak boleh memiliki data kelompok.", path: ["participants"] });
     }
   } else {
     if (!input.group_name) context.addIssue({ code: "custom", message: "Nama kelompok wajib diisi.", path: ["group_name"] });
