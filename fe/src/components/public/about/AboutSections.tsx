@@ -41,7 +41,7 @@ export function AboutHero() {
       <div className="pointer-events-none absolute left-[24px] top-[52%] h-[10px] w-[10px] rounded-full bg-[#cde2fb]" />
 
       <div className={`relative z-10 ${container}`}>
-        <h1 className="text-center text-[20px] font-bold leading-tight text-primary sm:text-[26px] md:text-[30px]">
+        <h1 className="text-center text-[20px] font-bold leading-tight text-primary sm:text-[26px] md:text-[35px]">
           Mendampingi Langkah,
           <br />
           Membantu <span className="text-[#d4b82a]">Tumbuh Bersama</span>
