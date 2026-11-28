@@ -3191,3 +3191,20 @@ Menyusun Architectural Decision Record (ADR) dan dokumen evaluasi mendalam (*Spi
 - **Dampak:** memindahkan jadwal dengan menggeser kartu di desktop tidak ada lagi; gunakan "Ubah / Hapus".
 - **Pemeriksaan:** `fe: tsc`, `lint`, `build` **PASS**; simulasi ketik `formatTimeInput` sesuai. Uji browser halaman asli **NOT RUN** (butuh login konselor).
 - **Revisi (2026-11-28):** tombol "Tambah Jadwal" di header halaman Jadwal (samping muat ulang, desktop) dihapus; menambah jadwal lewat tombol di panel tanggal terpilih (desktop) atau daftar hari (mobile). `fe: tsc`, `eslint` **PASS**.
+
+## 2026-11-28 — Kunci Riwayat Konseling hanya menutupi halaman
+
+- **Permintaan pengguna:** modal kata sandi Riwayat Konseling (konselor) jangan menutupi navbar dan sidebar; cukup mengunci halaman itu saja.
+- **Perubahan `KonselorRiwayatPage`:** overlay kunci tidak lagi `fixed inset-0 z-50`, melainkan menutupi area isi saja: di bawah navbar (`top-[72px]`), di kanan sidebar desktop (`lg:left-[248px]`), di atas bottom nav mobile (`bottom-[calc(4rem+env(safe-area-inset-bottom))]`, `lg:bottom-0`), `z-10` di bawah navbar (z-30), sidebar (z-40), dan bottom nav (z-20). Data riwayat tetap baru dimuat setelah akses diberikan, jadi tidak ada isi sensitif di balik overlay.
+- **Pemeriksaan:** `fe: tsc`, `eslint`, `build` **PASS**. Uji browser **NOT RUN** (butuh login konselor).
+
+## 2026-11-28 — Layar putih saat pindah halaman setelah deploy baru
+
+- **Laporan pengguna:** setelah membuka web lagi lalu pindah halaman, kadang muncul layar putih; refresh memperbaikinya.
+- **Penyebab (direproduksi dengan `vite preview` atas hasil build):** halaman dimuat per file (`lazy`) yang namanya berganti tiap build. Saat web dibuka lagi setelah deploy, service worker PWA menampilkan versi lama lalu memasang versi baru (`skipWaiting` + `clientsClaim` + `cleanupOutdatedCaches`) yang menghapus cache lama. Tampilan versi lama lalu meminta file halaman lama yang sudah tidak ada; rewrite Vercel `/(.*)` membalasnya dengan `index.html` sehingga import gagal (`Failed to fetch dynamically imported module`). Tanpa error boundary, React mengosongkan seluruh tampilan.
+- **Perbaikan:**
+  - `fe/src/lib/lazyPage.ts` (baru): pengganti `lazy` untuk 34 halaman di `app/router.tsx`; bila file halaman gagal dimuat, halaman dimuat ulang sekali agar mengambil `index.html` terbaru. Penanda waktu di sessionStorage (`sicare:chunk-reload-at`, 15 detik, bukan data sensitif) mencegah loop reload.
+  - `fe/src/components/shared/PageErrorBoundary.tsx` (baru): membungkus setiap halaman di `page()`; bila tetap gagal, tampil "Halaman belum dapat ditampilkan" dengan tombol Muat ulang, navbar/footer tetap ada. Detail error tidak dicatat.
+  - `fe/vercel.json`: rewrite SPA mengecualikan `/assets/` agar file aset yang hilang dibalas 404, bukan `index.html` 200 yang bisa tersimpan sebagai file JS.
+  - `.claude/launch.json`: konfigurasi `fe-dist` (`vite preview` port 4173) untuk menguji hasil build.
+- **Verifikasi:** `tsc -b`, eslint, `npm run build` PASS. Sebelum perbaikan: menghapus file halaman Panduan + membersihkan cache service worker lalu klik menu Panduan → layar putih. Sesudah: reload otomatis sekali terjadi (`navigation.type = reload`), file tetap hilang → layar cadangan tampil tanpa loop; setelah file tersedia dan cache bersih → halaman Panduan terbuka normal. Perubahan `vercel.json` belum diuji di Vercel.

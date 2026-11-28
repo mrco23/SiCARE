@@ -1388,8 +1388,11 @@ export default function KonselorRiwayatPage() {
         ))}
 
       {/* ================= MODAL PASSWORD ================= */}
+      {/* Hanya mengunci area halaman ini (2026-11-28): mulai di bawah navbar (72px), di kanan
+          sidebar desktop (248px), dan di atas bottom nav mobile, sehingga navigasi tetap dapat dipakai.
+          Data riwayat memang belum dimuat sebelum akses diberikan. */}
       {!hasAccess && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c2619]/45 p-4 backdrop-blur-[2px]">
+        <div className="fixed inset-x-0 top-[72px] bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex items-center justify-center overflow-y-auto bg-[#0c2619]/45 p-4 backdrop-blur-[2px] lg:bottom-0 lg:left-[248px]">
           <form
             onSubmit={handleUnlock}
             className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
