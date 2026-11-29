@@ -99,8 +99,10 @@ export function useCounselorHistoryAccess(
     }
   }, [accessUntil, attemptState.lockedUntil]);
 
+  const hasRunningTimer = accessUntil > 0 || attemptState.lockedUntil > 0;
+
   useEffect(() => {
-    const interval = window.setInterval(refreshClock, 1000);
+    const interval = hasRunningTimer ? window.setInterval(refreshClock, 1000) : undefined;
     const timeout =
       accessUntil > Date.now()
         ? window.setTimeout(refreshClock, accessUntil - Date.now())
@@ -111,13 +113,13 @@ export function useCounselorHistoryAccess(
     document.addEventListener("visibilitychange", refreshClock);
 
     return () => {
-      window.clearInterval(interval);
+      if (interval !== undefined) window.clearInterval(interval);
       if (timeout !== undefined) window.clearTimeout(timeout);
       window.removeEventListener("focus", refreshClock);
       window.removeEventListener("pageshow", refreshClock);
       document.removeEventListener("visibilitychange", refreshClock);
     };
-  }, [accessUntil, refreshClock]);
+  }, [accessUntil, hasRunningTimer, refreshClock]);
 
   const unlock = useCallback(
     async (password: string): Promise<CounselorHistoryUnlockResult> => {

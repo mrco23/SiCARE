@@ -41,7 +41,7 @@ export const sessionRepository = {
       : bookingQuery.eq("counselor_id", profile.id);
 
     const { data: booking, error: bookingError } = await bookingQuery.maybeSingle();
-    if (bookingError) supabaseError(bookingError, "Booking sesi tidak dapat diverifikasi.");
+    if (bookingError) supabaseError(bookingError, "Permintaan konseling untuk sesi ini tidak dapat diverifikasi.");
     if (!booking) throw new HttpError(404, "SESSION_NOT_FOUND", "Sesi konseling tidak ditemukan.");
 
     return { ...session, booking };

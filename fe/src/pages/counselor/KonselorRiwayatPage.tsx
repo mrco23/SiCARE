@@ -7,13 +7,11 @@ import {
 } from "../../components/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Download,
   Eye,
   EyeOff,
   FileSignature,
@@ -22,7 +20,6 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
-  X,
   LockOpen,
   Printer,
   Save,
@@ -32,7 +29,6 @@ import {
   isInPeriod,
   mapAcademicPeriodDto,
   sortPeriods,
-  toISO,
 } from "../../lib/academicPeriods";
 import type { AcademicPeriod } from "../../lib/academicPeriods";
 import { getPublicAcademicPeriods } from "../../features/public/api/publicApi";
@@ -62,6 +58,8 @@ import {
   type CounselorHistoryPeriod as PeriodKey,
 } from "../../features/counselor/history/historySelectors";
 import { counselorApi } from "../../lib/counselorApi";
+import { formatWitaTime, witaDateKey } from "../../lib/witaTime";
+import { SignedConsentViewerModal } from "../../components/consent/SignedConsentViewerModal";
 import CounselorSessionReportPrint from "../../components/reports/CounselorSessionReportPrint";
 import type {
   BookingRecordBaseDto,
@@ -85,6 +83,8 @@ export interface ClientSession {
   followUp: string | null;
   intake: ClientIntake | null;
   participants: { id: string; name: string }[];
+  /** ID permintaan konseling (booking) untuk memuat informed consent bertanda tangan. */
+  bookingId: string;
 }
 
 export interface Client {
@@ -135,7 +135,6 @@ const YN_PILL: Record<IntakeAnswer, string> = {
   Tidak: "bg-emerald-50 text-emerald-700 ring-emerald-200",
 };
 
-const CONSENT_PDF_URL = "/informed-consent.pdf";
 
 
 function historyStatusClass(status: string): string {
@@ -341,6 +340,9 @@ function SessionDetailView({
     session.participants[0]?.id ?? "",
   );
   const notesDirty = NOTE_TABS.some((t) => draft[t.key] !== saved[t.key]);
+  // Catatan yang sudah tersimpan dikunci (2026-11-28); hanya sesi selesai tanpa catatan yang dapat diisi sekali.
+  const notesLocked = NOTE_TABS.some((t) => saved[t.key].trim() !== "");
+  const canSaveNotes = draft.konselor.trim() !== "" && draft.klien.trim() !== "";
   const noteValue = draft[tab];
   const isGroup = session.format === "Kelompok";
 
@@ -469,8 +471,11 @@ function SessionDetailView({
 
         <div role="tabpanel" className="p-4 sm:p-6">
           <p className="mb-3 text-xs text-gray-500">{activeTab.hint}</p>
-          {isCompleted ? (
+          {isCompleted && !notesLocked ? (
             <>
+              <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Catatan konselor dan catatan untuk klien wajib diisi. Setelah disimpan, catatan tidak dapat diubah lagi.
+              </p>
               <textarea
                 value={noteValue}
                 rows={6}
@@ -490,7 +495,7 @@ function SessionDetailView({
                 )}
                 <button
                   type="button"
-                  disabled={savingNotes || !notesDirty}
+                  disabled={savingNotes || !notesDirty || !canSaveNotes}
                   onClick={() => void saveNotes()}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
                 >
@@ -500,7 +505,15 @@ function SessionDetailView({
               </div>
             </>
           ) : (
-            <NoteText value={noteValue} emptyText={activeTab.empty} />
+            <>
+              <NoteText value={noteValue} emptyText={activeTab.empty} />
+              {notesLocked && (
+                <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-gray-500">
+                  <Lock className="h-3.5 w-3.5" />
+                  Catatan sudah tersimpan dan tidak dapat diubah.
+                </p>
+              )}
+            </>
           )}
         </div>
       </section>
@@ -513,9 +526,92 @@ function SessionDetailView({
   );
 }
 
+function HistoryLockedPreview() {
+  return (
+    <div
+      aria-hidden="true"
+      inert
+      className="pointer-events-none absolute inset-0 select-none overflow-hidden"
+    >
+      <div className="blur-md">
+        <PageHeader
+          title="Riwayat Konseling"
+          description="Pilih klien untuk melihat riwayat konseling terbaru."
+        />
+
+        <div className="mt-6 space-y-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-gray-200 bg-gray-100/70 py-3 pl-4 pr-4">
+              <Search className="h-5 w-5 shrink-0 text-gray-400" />
+              <span className="text-sm text-gray-500">Cari nama klien ...</span>
+            </div>
+            <div className="flex w-full rounded-xl border border-gray-200 bg-gray-100/70 p-1 lg:w-auto">
+              <span className="flex-1 rounded-lg bg-white px-4 py-2 text-center text-sm font-semibold text-gray-900 shadow-sm lg:flex-none">
+                Individu
+              </span>
+              <span className="flex-1 px-4 py-2 text-center text-sm font-medium text-gray-500 lg:flex-none">
+                Kelompok
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-col gap-3 border-t border-gray-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-gray-200 bg-gray-100/70 p-1">
+              {PERIOD_OPTIONS.map(([key, labelText]) => (
+                <span
+                  key={key}
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold sm:text-sm ${
+                    key === "bulan"
+                      ? "bg-white text-gray-900 shadow-sm"
+                      : "text-gray-500"
+                  }`}
+                >
+                  {labelText}
+                </span>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500">
+                <ChevronLeft className="h-4 w-4" />
+              </span>
+              <span className="h-4 min-w-[170px] flex-1 rounded bg-gray-200 sm:flex-none" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500">
+                <ChevronRight className="h-4 w-4" />
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 h-3 w-48 rounded bg-gray-200" />
+
+        <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <li
+              key={i}
+              className="rounded-2xl border border-gray-200 bg-white p-5"
+            >
+              <div className="flex items-center gap-3">
+                <div className="h-12 w-12 shrink-0 rounded-full bg-primary-soft" />
+                <div className="flex-1 space-y-2">
+                  <div
+                    className={`h-4 rounded bg-gray-200 ${i % 2 ? "w-2/3" : "w-3/4"}`}
+                  />
+                  <div className="h-3 w-1/2 rounded bg-gray-100" />
+                </div>
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4">
+                <div className="h-3 w-24 rounded bg-gray-100" />
+                <div className="h-6 w-20 rounded-full bg-primary-soft" />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export default function KonselorRiwayatPage() {
-  const navigate = useNavigate();
-  const today = useMemo(() => toISO(new Date()), []);
+  const today = useMemo(() => witaDateKey(new Date()), []);
   // Periode akademik dari admin (terbit); daftar bawaan hanya dipakai bila API gagal atau kosong.
   const [periods, setPeriods] = useState<AcademicPeriod[]>(() =>
     sortPeriods(DEFAULT_PERIODS.map((p) => ({ ...p }))),
@@ -577,6 +673,7 @@ export default function KonselorRiwayatPage() {
   const [detailUid, setDetailUid] = useState<string | null>(null);
   const [noteTab, setNoteTab] = useState<NoteTab>("konselor");
   const [consentUid, setConsentUid] = useState<string | null>(null);
+  const closeConsent = useCallback(() => setConsentUid(null), []);
   const [report, setReport] = useState<CounselorSessionReportDto | null>(null);
   const [printing, setPrinting] = useState(false);
 
@@ -587,10 +684,17 @@ export default function KonselorRiwayatPage() {
 
   const toast = useToast();
 
+  const [apiClients, setApiClients] = useState<Client[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
   const handleAccessExpired = useCallback(() => {
     setSelectedId(null);
     setDetailUid(null);
     setConsentUid(null);
+    setApiClients([]);
+    setHistoryError(null);
+    setLoadingHistory(true);
     toast.info("Akses riwayat terkunci kembali.");
   }, [toast]);
 
@@ -608,11 +712,6 @@ export default function KonselorRiwayatPage() {
     lock: lockHistory,
     initPassword,
   } = useCounselorHistoryAccess(handleAccessExpired, handleCooldownExpired);
-
-  // Live session and booking data from backend API
-  const [apiClients, setApiClients] = useState<Client[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
-  const [historyError, setHistoryError] = useState<string | null>(null);
 
   const loadClientsFromResponse = useCallback(
     (res: CounselorHistoryResponseDto) => {
@@ -664,15 +763,17 @@ export default function KonselorRiwayatPage() {
         }
 
         const client = clientMap.get(clientId)!;
-        const startDate = s.starts_at.split("T")[0] || today;
-        const startTime = s.starts_at.includes("T")
-          ? s.starts_at.split("T")[1].slice(0, 5).replace(":", ".")
-          : "10.00";
+        // Tanggal dan jam ditampilkan dalam WITA (starts_at disimpan sebagai timestamp UTC).
+        const startsAt = new Date(s.starts_at);
+        const validStart = !Number.isNaN(startsAt.getTime());
+        const startDate = validStart ? witaDateKey(startsAt) : today;
+        const startTime = validStart ? formatWitaTime(startsAt) : "—";
         const note = noteMap.get(s.id);
 
         client.sessions.push({
           id: Number(s.id.replace(/\D/g, "").slice(0, 8)) || Date.now(),
           uid: s.id,
+          bookingId: s.booking_id,
           code: sessionCode(s.id),
           topic: b?.group_name
             ? `Konseling Kelompok: ${b.group_name}`
@@ -811,6 +912,9 @@ export default function KonselorRiwayatPage() {
             ? err.message
             : "Gagal memuat riwayat konseling dari server.",
         );
+      })
+      .finally(() => {
+        if (active) setLoadingHistory(false);
       });
 
     return () => {
@@ -931,11 +1035,6 @@ export default function KonselorRiwayatPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function closePw() {
-    setPwInput("");
-    navigate("/konselor");
-  }
-
   async function handleUnlock(e: FormEvent) {
     e.preventDefault();
     if (verifying) return;
@@ -1006,559 +1105,492 @@ export default function KonselorRiwayatPage() {
       className={report ? "report-print-page" : ""}
     >
       {report && <CounselorSessionReportPrint report={report} />}
-      {/* Timer Bar when Access Granted */}
-      {hasAccess && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-[#064E3B] sm:px-5">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-[#064E3B]" />
-            <span>
-              Akses riwayat terbuka sementara (sisa waktu:{" "}
-              <span className="font-mono font-bold">{timerText}</span>)
-            </span>
+      {hasAccess ? (
+        <div className="history-reveal-enter">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-[#064E3B] sm:px-5">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#064E3B]" />
+              <span>
+                Akses riwayat terbuka sementara (sisa waktu:{" "}
+                <span className="font-mono font-bold">{timerText}</span>)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={lockHistory}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-[#064E3B] transition hover:bg-emerald-100/50"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              Kunci Sekarang
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={lockHistory}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-[#064E3B] transition hover:bg-emerald-100/50"
-          >
-            <Lock className="h-3.5 w-3.5" />
-            Kunci Sekarang
-          </button>
-        </div>
-      )}
 
-      {hasAccess &&
-        (!selected ? (
-          <>
-            {/* ================= LEVEL 1: DAFTAR KLIEN ================= */}
-            <PageHeader
-              title="Riwayat Konseling"
-              description="Pilih klien untuk melihat riwayat konseling terbaru."
-            />
+          {!selected ? (
+            <>
+              {/* ================= LEVEL 1: DAFTAR KLIEN ================= */}
+              <PageHeader
+                title="Riwayat Konseling"
+                description="Pilih klien untuk melihat riwayat konseling terbaru."
+              />
 
-            {/* Filter nama, format, dan periode waktu */}
-            <div className="mt-6 space-y-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                <div className="relative min-w-0 flex-1">
-                  <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Cari nama klien ..."
-                    className="w-full rounded-xl border border-gray-200 bg-gray-100/70 py-3 pl-12 pr-4 text-sm text-gray-800 outline-none placeholder:text-gray-500 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
-                  />
+              {/* Filter nama, format, dan periode waktu */}
+              <div className="mt-6 space-y-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                  <div className="relative min-w-0 flex-1">
+                    <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Cari nama klien ..."
+                      className="w-full rounded-xl border border-gray-200 bg-gray-100/70 py-3 pl-12 pr-4 text-sm text-gray-800 outline-none placeholder:text-gray-500 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
+                    />
+                  </div>
+
+                  <div
+                    role="tablist"
+                    aria-label="Format konseling"
+                    className="flex w-full rounded-xl border border-gray-200 bg-gray-100/70 p-1 lg:w-auto"
+                  >
+                    {(["Individu", "Kelompok"] as Format[]).map((f) => {
+                      const active = format === f;
+                      return (
+                        <button
+                          key={f}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setFormat(f)}
+                          className={`flex-1 whitespace-nowrap rounded-lg px-4 py-2 text-sm transition lg:flex-none ${
+                            active
+                              ? "bg-white font-semibold text-gray-900 shadow-sm"
+                              : "font-medium text-gray-500"
+                          }`}
+                        >
+                          {f}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                <div
-                  role="tablist"
-                  aria-label="Format konseling"
-                  className="flex w-full rounded-xl border border-gray-200 bg-gray-100/70 p-1 lg:w-auto"
-                >
-                  {(["Individu", "Kelompok"] as Format[]).map((f) => {
-                    const active = format === f;
-                    return (
+                <div className="flex flex-col gap-3 border-t border-gray-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-1 rounded-xl border border-gray-200 bg-gray-100/70 p-1">
+                    {PERIOD_OPTIONS.map(([key, labelText]) => (
                       <button
-                        key={f}
+                        key={key}
                         type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setFormat(f)}
-                        className={`flex-1 whitespace-nowrap rounded-lg px-4 py-2 text-sm transition lg:flex-none ${
-                          active
-                            ? "bg-white font-semibold text-gray-900 shadow-sm"
-                            : "font-medium text-gray-500"
+                        onClick={() => setPeriod(key)}
+                        className={`rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${
+                          period === key
+                            ? "bg-white text-gray-900 shadow-sm"
+                            : "text-gray-500 hover:text-gray-900"
                         }`}
                       >
-                        {f}
+                        {labelText}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => stepPeriod(-1)}
+                      disabled={!canPrevious}
+                      aria-label="Periode sebelumnya"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <span className="min-w-[170px] flex-1 text-center text-sm font-semibold text-gray-800 sm:flex-none">
+                      {label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => stepPeriod(1)}
+                      disabled={!canNext}
+                      aria-label="Periode berikutnya"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 disabled:opacity-40"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+
+                    {period === "semester" && (
+                      <select
+                        value={semesterId ?? ""}
+                        onChange={(e) => setSemesterId(e.target.value)}
+                        aria-label="Pilih semester akademik"
+                        className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs font-semibold text-gray-700 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                      >
+                        {periods.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            TA {p.ta} · {p.sem}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-3 border-t border-gray-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-wrap items-center gap-1 rounded-xl border border-gray-200 bg-gray-100/70 p-1">
-                  {PERIOD_OPTIONS.map(([key, labelText]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setPeriod(key)}
-                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${
-                        period === key
-                          ? "bg-white text-gray-900 shadow-sm"
-                          : "text-gray-500 hover:text-gray-900"
-                      }`}
+              {historyError && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="h-5 w-5 shrink-0 text-red-500" />
+                    <span>{historyError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      grantToken && void fetchHistoryData(grantToken)
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Coba Lagi
+                  </button>
+                </div>
+              )}
+
+              {loadingHistory && (
+                <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {[1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="animate-pulse rounded-2xl border border-gray-200 bg-white p-5"
                     >
-                      {labelText}
-                    </button>
+                      <div className="flex items-center gap-3">
+                        <div className="h-12 w-12 rounded-full bg-gray-200" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-4 w-3/4 rounded bg-gray-200" />
+                          <div className="h-3 w-1/2 rounded bg-gray-100" />
+                        </div>
+                      </div>
+                      <div className="mt-4 flex justify-between border-t border-gray-100 pt-4">
+                        <div className="h-3 w-20 rounded bg-gray-100" />
+                        <div className="h-5 w-14 rounded-full bg-gray-200" />
+                      </div>
+                    </div>
                   ))}
                 </div>
+              )}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => stepPeriod(-1)}
-                    disabled={!canPrevious}
-                    aria-label="Periode sebelumnya"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 disabled:opacity-40"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <span className="min-w-[170px] flex-1 text-center text-sm font-semibold text-gray-800 sm:flex-none">
-                    {label}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => stepPeriod(1)}
-                    disabled={!canNext}
-                    aria-label="Periode berikutnya"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 disabled:opacity-40"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
+              {!loadingHistory && allClients.length === 0 && (
+                <div className="mt-6 rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-[#064E3B]">
+                    <FileSignature className="h-6 w-6" />
+                  </div>
+                  <h3 className="mt-4 text-base font-bold text-gray-900">
+                    Belum ada riwayat konseling.
+                  </h3>
+                  <p className="mx-auto mt-1 max-w-md text-sm text-gray-500">
+                    Riwayat sesi konseling yang telah selesai atau dibatalkan akan
+                    tercatat secara otomatis di sini.
+                  </p>
+                </div>
+              )}
 
-                  {period === "semester" && (
-                    <select
-                      value={semesterId ?? ""}
-                      onChange={(e) => setSemesterId(e.target.value)}
-                      aria-label="Pilih semester akademik"
-                      className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs font-semibold text-gray-700 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                    >
-                      {periods.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          TA {p.ta} · {p.sem}
-                        </option>
-                      ))}
-                    </select>
+              {!loadingHistory && allClients.length > 0 && (
+                <>
+                  <p className="mt-4 text-xs text-gray-500">
+                    Menampilkan {rows.length} klien · {format} · {label}
+                  </p>
+
+                  <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {rows.map(({ client, count, latest }) => (
+                      <li key={client.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenClient(client.id)}
+                          className="flex w-full flex-col rounded-2xl border border-gray-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-[#36c08f]/60 hover:shadow-md"
+                        >
+                          <div className="flex items-center gap-3">
+                            <ClientAvatar
+                              name={client.name}
+                              url={client.photoUrl}
+                              className="h-12 w-12 text-sm"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-semibold text-gray-900">
+                                {client.name}
+                              </p>
+                              <p className="truncate text-xs text-gray-500">
+                                Terakhir konseling {fmtDate(latest)}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4 text-sm">
+                            <span className="text-xs text-gray-500">
+                              Konseling terbaru
+                            </span>
+                            <Badge size="md" weight="semibold" className="bg-primary-soft text-primary">
+                              {count} sesi {format.toLowerCase()}
+                            </Badge>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {rows.length === 0 && (
+                    <div className="mt-5 rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
+                      Tidak ada klien yang cocok dengan filter ini.
+                    </div>
                   )}
-                </div>
-              </div>
-            </div>
-
-            {historyError && (
-              <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                <div className="flex items-center gap-2">
-                  <AlertCircle className="h-5 w-5 shrink-0 text-red-500" />
-                  <span>{historyError}</span>
-                </div>
+                </>
+              )}
+            </>
+          ) : detailSession ? (
+            /* ================= LEVEL 3: DETAIL SESI ================= */
+            <SessionDetailView
+              client={selected}
+              session={detailSession}
+              tab={noteTab}
+              onTab={setNoteTab}
+              onBackList={backToClients}
+              onBackClient={backToClientDetail}
+              onOpenConsent={() => handleOpenConsent(detailSession.uid)}
+              key={detailSession.uid}
+              onSaveNotes={(input) => saveSessionNotes(detailSession.uid, input)}
+              onPrintReport={(participantId) => void printSessionReport(detailSession.uid, participantId)}
+              printing={printing}
+            />
+          ) : (
+            <>
+              {/* ================= LEVEL 2: RIWAYAT SESI KLIEN ================= */}
+              <nav className="flex min-w-0 items-center gap-2 text-sm text-gray-500">
                 <button
                   type="button"
-                  onClick={() =>
-                    grantToken && void fetchHistoryData(grantToken)
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  onClick={backToClients}
+                  className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-primary hover:underline"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Coba Lagi
+                  <ChevronLeft className="h-4 w-4" />
+                  Riwayat Konseling
                 </button>
-              </div>
-            )}
+                <span>/</span>
+                <span className="truncate text-gray-700">{selected.name}</span>
+              </nav>
 
-            {loadingHistory && (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="animate-pulse rounded-2xl border border-gray-200 bg-white p-5"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="h-12 w-12 rounded-full bg-gray-200" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-4 w-3/4 rounded bg-gray-200" />
-                        <div className="h-3 w-1/2 rounded bg-gray-100" />
-                      </div>
-                    </div>
-                    <div className="mt-4 flex justify-between border-t border-gray-100 pt-4">
-                      <div className="h-3 w-20 rounded bg-gray-100" />
-                      <div className="h-5 w-14 rounded-full bg-gray-200" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {!loadingHistory && allClients.length === 0 && (
-              <div className="mt-6 rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-[#064E3B]">
-                  <FileSignature className="h-6 w-6" />
+              <div className="mt-5 flex flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-5 sm:flex-row sm:items-center sm:p-6">
+                <ClientAvatar
+                  name={selected.name}
+                  url={selected.photoUrl}
+                  className="h-16 w-16 text-xl"
+                  fallbackClass="bg-gradient-to-br from-primary to-[#36c08f] text-white"
+                />
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-xl font-bold sm:text-2xl">
+                    {selected.name}
+                  </h2>
+                  <p className="mt-1 text-sm text-gray-500">
+                    Sesi konseling {format.toLowerCase()} · {label}
+                  </p>
                 </div>
-                <h3 className="mt-4 text-base font-bold text-gray-900">
-                  Belum ada riwayat konseling.
-                </h3>
-                <p className="mx-auto mt-1 max-w-md text-sm text-gray-500">
-                  Riwayat sesi konseling yang telah selesai atau dibatalkan akan
-                  tercatat secara otomatis di sini.
-                </p>
+                <dl className="grid grid-cols-2 gap-3 sm:gap-6">
+                  <div className="rounded-xl bg-gray-50 px-3 py-2.5 text-center sm:px-4">
+                    <dt className="text-xs text-gray-500">Total sesi</dt>
+                    <dd className="mt-0.5 text-lg font-bold">
+                      {detailSessions.length}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl bg-gray-50 px-3 py-2.5 text-center sm:px-4">
+                    <dt className="text-xs text-gray-500">Terakhir</dt>
+                    <dd className="mt-0.5 text-sm font-semibold">
+                      {lastDate ? fmtDate(lastDate) : "-"}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-            )}
 
-            {!loadingHistory && allClients.length > 0 && (
-              <>
-                <p className="mt-4 text-xs text-gray-500">
-                  Menampilkan {rows.length} klien · {format} · {label}
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">
+                    Riwayat sesi
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    {format} · {label}
+                  </p>
+                </div>
+                <div className="relative">
+                  <select
+                    value={timeSort}
+                    onChange={(e) =>
+                      setTimeSort(e.target.value as "terbaru" | "terlama")
+                    }
+                    aria-label="Urutkan sesi"
+                    className="w-full appearance-none rounded-xl border border-gray-200 bg-gray-100/70 py-2.5 pl-4 pr-10 text-sm text-gray-600 outline-none focus:border-primary focus:bg-white sm:w-auto"
+                  >
+                    <option value="terbaru">Waktu terbaru</option>
+                    <option value="terlama">Waktu terlama</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+                </div>
+              </div>
+
+              {detailSessions.length === 0 ? (
+                <p className="mt-4 text-sm text-gray-500">
+                  Tidak ada sesi yang cocok dengan filter ini.
                 </p>
-
-                <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {rows.map(({ client, count, latest }) => (
-                    <li key={client.id}>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenClient(client.id)}
-                        className="flex w-full flex-col rounded-2xl border border-gray-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-[#36c08f]/60 hover:shadow-md"
-                      >
-                        <div className="flex items-center gap-3">
-                          <ClientAvatar
-                            name={client.name}
-                            url={client.photoUrl}
-                            className="h-12 w-12 text-sm"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate font-semibold text-gray-900">
-                              {client.name}
+              ) : (
+                <ol className="relative mt-4 space-y-4 border-l-2 border-gray-200 pl-5 sm:pl-7">
+                  {detailSessions.map((s) => (
+                    <li key={s.uid} className="relative">
+                      <span className="absolute -left-[27px] top-5 h-3 w-3 rounded-full border-2 border-white bg-[#36c08f] sm:-left-[35px]" />
+                      <div className="rounded-2xl border border-gray-200 bg-white p-5">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-gray-900">
+                              {s.topic}
                             </p>
-                            <p className="truncate text-xs text-gray-500">
-                              Terakhir konseling {fmtDate(latest)}
+                            <p className="mt-0.5 text-sm text-gray-500">
+                              {fmtDate(s.date)} · {s.time} WITA
+                            </p>
+                            <p className="mt-0.5 font-mono text-xs text-gray-400">
+                              {s.code}
                             </p>
                           </div>
-                        </div>
-                        <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4 text-sm">
-                          <span className="text-xs text-gray-500">
-                            Konseling terbaru
-                          </span>
-                          <Badge size="md" weight="semibold" className="bg-primary-soft text-primary">
-                            {count} sesi {format.toLowerCase()}
+                          <Badge size="md" weight="semibold" className={s.format === "Kelompok" ? "bg-yellow-100 text-yellow-800" : "bg-emerald-100 text-emerald-800"}>
+                            {s.format}
                           </Badge>
                         </div>
-                      </button>
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+                          <Badge size="md" weight="semibold" className={historyStatusClass(s.status)}>
+                            {s.status}
+                          </Badge>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenConsent(s.uid)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-primary px-3.5 py-2 text-sm font-semibold text-primary hover:bg-primary-soft"
+                            >
+                              <FileSignature className="h-4 w-4" />
+                              Lihat informed consent
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDetail(s.uid)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
+                            >
+                              Lihat detail
+                              <ChevronRight className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
                     </li>
                   ))}
-                </ul>
-
-                {rows.length === 0 && (
-                  <div className="mt-5 rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
-                    Tidak ada klien yang cocok dengan filter ini.
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        ) : detailSession ? (
-          /* ================= LEVEL 3: DETAIL SESI ================= */
-          <SessionDetailView
-            client={selected}
-            session={detailSession}
-            tab={noteTab}
-            onTab={setNoteTab}
-            onBackList={backToClients}
-            onBackClient={backToClientDetail}
-            onOpenConsent={() => handleOpenConsent(detailSession.uid)}
-            key={detailSession.uid}
-            onSaveNotes={(input) => saveSessionNotes(detailSession.uid, input)}
-            onPrintReport={(participantId) => void printSessionReport(detailSession.uid, participantId)}
-            printing={printing}
-          />
-        ) : (
-          <>
-            {/* ================= LEVEL 2: RIWAYAT SESI KLIEN ================= */}
-            <nav className="flex min-w-0 items-center gap-2 text-sm text-gray-500">
-              <button
-                type="button"
-                onClick={backToClients}
-                className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-primary hover:underline"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Riwayat Konseling
-              </button>
-              <span>/</span>
-              <span className="truncate text-gray-700">{selected.name}</span>
-            </nav>
-
-            <div className="mt-5 flex flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-5 sm:flex-row sm:items-center sm:p-6">
-              <ClientAvatar
-                name={selected.name}
-                url={selected.photoUrl}
-                className="h-16 w-16 text-xl"
-                fallbackClass="bg-gradient-to-br from-primary to-[#36c08f] text-white"
-              />
-              <div className="min-w-0 flex-1">
-                <h2 className="text-xl font-bold sm:text-2xl">
-                  {selected.name}
-                </h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  Sesi konseling {format.toLowerCase()} · {label}
-                </p>
-              </div>
-              <dl className="grid grid-cols-2 gap-3 sm:gap-6">
-                <div className="rounded-xl bg-gray-50 px-3 py-2.5 text-center sm:px-4">
-                  <dt className="text-xs text-gray-500">Total sesi</dt>
-                  <dd className="mt-0.5 text-lg font-bold">
-                    {detailSessions.length}
-                  </dd>
-                </div>
-                <div className="rounded-xl bg-gray-50 px-3 py-2.5 text-center sm:px-4">
-                  <dt className="text-xs text-gray-500">Terakhir</dt>
-                  <dd className="mt-0.5 text-sm font-semibold">
-                    {lastDate ? fmtDate(lastDate) : "-"}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-bold text-gray-900">
-                  Riwayat sesi
-                </h3>
-                <p className="text-xs text-gray-500">
-                  {format} · {label}
-                </p>
-              </div>
-              <div className="relative">
-                <select
-                  value={timeSort}
-                  onChange={(e) =>
-                    setTimeSort(e.target.value as "terbaru" | "terlama")
-                  }
-                  aria-label="Urutkan sesi"
-                  className="w-full appearance-none rounded-xl border border-gray-200 bg-gray-100/70 py-2.5 pl-4 pr-10 text-sm text-gray-600 outline-none focus:border-primary focus:bg-white sm:w-auto"
-                >
-                  <option value="terbaru">Waktu terbaru</option>
-                  <option value="terlama">Waktu terlama</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-              </div>
-            </div>
-
-            {detailSessions.length === 0 ? (
-              <p className="mt-4 text-sm text-gray-500">
-                Tidak ada sesi yang cocok dengan filter ini.
-              </p>
-            ) : (
-              <ol className="relative mt-4 space-y-4 border-l-2 border-gray-200 pl-5 sm:pl-7">
-                {detailSessions.map((s) => (
-                  <li key={s.uid} className="relative">
-                    <span className="absolute -left-[27px] top-5 h-3 w-3 rounded-full border-2 border-white bg-[#36c08f] sm:-left-[35px]" />
-                    <div className="rounded-2xl border border-gray-200 bg-white p-5">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-gray-900">
-                            {s.topic}
-                          </p>
-                          <p className="mt-0.5 text-sm text-gray-500">
-                            {fmtDate(s.date)} · {s.time} WITA
-                          </p>
-                          <p className="mt-0.5 font-mono text-xs text-gray-400">
-                            {s.code}
-                          </p>
-                        </div>
-                        <Badge size="md" weight="semibold" className={s.format === "Kelompok" ? "bg-yellow-100 text-yellow-800" : "bg-emerald-100 text-emerald-800"}>
-                          {s.format}
-                        </Badge>
-                      </div>
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
-                        <Badge size="md" weight="semibold" className={historyStatusClass(s.status)}>
-                          {s.status}
-                        </Badge>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenConsent(s.uid)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-primary px-3.5 py-2 text-sm font-semibold text-primary hover:bg-primary-soft"
-                          >
-                            <FileSignature className="h-4 w-4" />
-                            Lihat informed consent
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDetail(s.uid)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
-                          >
-                            Lihat detail
-                            <ChevronRight className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </>
-        ))}
-
-      {/* ================= MODAL PASSWORD ================= */}
-      {!hasAccess && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c2619]/45 p-4 backdrop-blur-[2px]">
-          <form
-            onSubmit={handleUnlock}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
-          >
-            <div
-              className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${
-                isConfigured === false
-                  ? "bg-amber-50 text-amber-600"
-                  : "bg-primary-soft text-primary"
-              }`}
-            >
-              {isConfigured === false ? (
-                <KeyRound className="h-6 w-6" />
-              ) : (
-                <Lock className="h-6 w-6" />
+                </ol>
               )}
-            </div>
-            <h2 className="text-lg font-bold">
-              {isConfigured === false
-                ? "Atur Sandi Riwayat Konseling"
-                : "Buka Riwayat Konseling"}
-            </h2>
-            <p className="mt-1 text-sm text-gray-500">
-              {isConfigured === false
-                ? "Kata sandi riwayat belum dikonfigurasi di database. Buat kata sandi khusus (minimal 4 karakter) untuk melindungi rekam medis konseling Anda."
-                : "Masukkan kata sandi khusus untuk membuka seluruh riwayat dan catatan konseling. Ini berbeda dari kata sandi login Anda."}
-            </p>
-
-            <label
-              htmlFor="pwInput"
-              className="mt-5 block text-sm font-medium text-gray-700"
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="relative isolate min-h-[calc(100dvh-72px-8rem)] overflow-hidden rounded-2xl sm:min-h-[calc(100dvh-72px-9rem)] lg:min-h-[calc(100dvh-72px-3rem)]">
+          <HistoryLockedPreview />
+          <div className="history-lock-enter absolute inset-0 z-10 flex overflow-y-auto bg-gradient-to-b from-white/30 via-white/55 to-primary-soft/60 p-4">
+            <form
+              onSubmit={handleUnlock}
+              className="history-lock-card-enter m-auto w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl shadow-primary/10"
             >
-              {isConfigured === false
-                ? "Kata sandi riwayat baru"
-                : "Kata sandi"}
-            </label>
-            <div className="relative mt-1.5">
-              <input
-                id="pwInput"
-                type={pwVisible ? "text" : "password"}
-                autoComplete="off"
-                autoFocus
-                value={pwInput}
-                onChange={(e) => setPwInput(e.target.value)}
-                disabled={pwLocked || verifying}
-                placeholder={
+              <div
+                className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${
                   isConfigured === false
-                    ? "Buat kata sandi baru (min. 4 karakter)"
-                    : "Masukkan kata sandi riwayat"
-                }
-                className="w-full rounded-xl border border-gray-300 py-2.5 pl-4 pr-20 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/15 disabled:bg-gray-100"
-              />
-              <button
-                type="button"
-                onClick={() => setPwVisible((v) => !v)}
-                className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-primary hover:bg-primary-soft"
+                    ? "bg-amber-50 text-amber-600"
+                    : "bg-primary-soft text-primary"
+                }`}
               >
-                {pwVisible ? (
-                  <EyeOff className="h-3.5 w-3.5" />
+                {isConfigured === false ? (
+                  <KeyRound className="h-6 w-6" />
                 ) : (
-                  <Eye className="h-3.5 w-3.5" />
+                  <Lock className="h-6 w-6" />
                 )}
-                {pwVisible ? "Sembunyikan" : "Lihat"}
-              </button>
-            </div>
-
-            {pwError && (
-              <div className="mt-2 flex items-center gap-1.5 text-sm text-red-600">
-                <ShieldAlert className="h-4 w-4 shrink-0" />
-                <span>{pwError}</span>
               </div>
-            )}
-            {!pwError && pwUsed > 0 && !pwLocked && isConfigured !== false && (
-              <p className="mt-1 text-xs text-gray-500">
-                Sisa percobaan: {MAX_ATTEMPTS - pwUsed}
+              <h2 className="text-lg font-bold">
+                {isConfigured === false
+                  ? "Atur Sandi Riwayat Konseling"
+                  : "Buka Riwayat Konseling"}
+              </h2>
+              <p className="mt-1 text-sm text-gray-500">
+                {isConfigured === false
+                  ? "Kata sandi riwayat belum dikonfigurasi di database. Buat kata sandi khusus (minimal 4 karakter) untuk melindungi rekam medis konseling Anda."
+                  : "Masukkan kata sandi khusus untuk membuka seluruh riwayat dan catatan konseling. Ini berbeda dari kata sandi login Anda."}
               </p>
-            )}
 
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={closePw}
-                className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+              <label
+                htmlFor="pwInput"
+                className="mt-5 block text-sm font-medium text-gray-700"
               >
-                <IconLabel icon={X}>Batal</IconLabel>
-              </button>
-              <button
-                type="submit"
-                disabled={pwLocked || verifying || pwInput.length === 0}
-                className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
-              >
-                <IconLabel icon={LockOpen}>{verifying
-                  ? "Memproses..."
-                  : isConfigured === false
-                    ? "Simpan & Buka"
-                    : "Buka"}</IconLabel>
-              </button>
-            </div>
-          </form>
+                {isConfigured === false
+                  ? "Kata sandi riwayat baru"
+                  : "Kata sandi"}
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id="pwInput"
+                  type={pwVisible ? "text" : "password"}
+                  autoComplete="off"
+                  autoFocus
+                  value={pwInput}
+                  onChange={(e) => setPwInput(e.target.value)}
+                  disabled={pwLocked || verifying}
+                  placeholder={
+                    isConfigured === false
+                      ? "Buat kata sandi baru (min. 4 karakter)"
+                      : "Masukkan kata sandi riwayat"
+                  }
+                  className="w-full rounded-xl border border-gray-300 py-2.5 pl-4 pr-20 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/15 disabled:bg-gray-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => setPwVisible((v) => !v)}
+                  className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-primary hover:bg-primary-soft"
+                >
+                  {pwVisible ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                  {pwVisible ? "Sembunyikan" : "Lihat"}
+                </button>
+              </div>
+
+              {pwError && (
+                <div className="mt-2 flex items-center gap-1.5 text-sm text-red-600">
+                  <ShieldAlert className="h-4 w-4 shrink-0" />
+                  <span>{pwError}</span>
+                </div>
+              )}
+              {!pwError && pwUsed > 0 && !pwLocked && isConfigured !== false && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Sisa percobaan: {MAX_ATTEMPTS - pwUsed}
+                </p>
+              )}
+
+              <div className="mt-6 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={pwLocked || verifying || pwInput.length === 0}
+                  className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
+                >
+                  <IconLabel icon={LockOpen}>{verifying
+                    ? "Memproses..."
+                    : isConfigured === false
+                      ? "Simpan & Buka"
+                      : "Buka"}</IconLabel>
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
-      {/* ================= MODAL LIHAT INFORMED CONSENT ================= */}
+      {/* ================= MODAL LIHAT INFORMED CONSENT (dokumen bertanda tangan) ================= */}
       {hasAccess && selected && consentSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c2619]/45 p-4 backdrop-blur-[2px]">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="consent-view-title"
-            className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-5">
-              <div>
-                <h2
-                  id="consent-view-title"
-                  className="text-lg font-bold text-gray-900"
-                >
-                  Informed Consent
-                </h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  {selected.name} · {fmtDate(consentSession.date)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setConsentUid(null)}
-                aria-label="Tutup informed consent"
-                className="rounded-lg p-2 hover:bg-gray-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <object
-                data={`${CONSENT_PDF_URL}#toolbar=0&navpanes=0`}
-                type="application/pdf"
-                className="h-[55vh] w-full"
-                aria-label="Dokumen informed consent"
-              >
-                <div className="p-6 text-center text-sm text-gray-600">
-                  Browser tidak dapat menampilkan PDF.{" "}
-                  <a
-                    href={CONSENT_PDF_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold text-primary underline"
-                  >
-                    Buka dokumen di tab baru
-                  </a>
-                </div>
-              </object>
-              <p className="border-t border-gray-200 p-5 text-sm text-gray-600">
-                Ini adalah dokumen informed consent resmi SiCARE. Riwayat
-                persetujuan dan status persetujuan disimpan dalam rekam medis
-                terproteksi.
-              </p>
-            </div>
-            <div className="flex justify-end border-t border-gray-200 p-5">
-              <a
-                href={CONSENT_PDF_URL}
-                download="informed-consent.pdf"
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark"
-              >
-                <Download className="h-4 w-4" />
-                Unduh PDF
-              </a>
-            </div>
-          </section>
-        </div>
+        <SignedConsentViewerModal
+          bookingId={consentSession.bookingId}
+          subtitle={`${selected.name} · ${fmtDate(consentSession.date)}`}
+          onClose={closeConsent}
+        />
       )}
 
     </PageContainer>

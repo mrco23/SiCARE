@@ -3,6 +3,7 @@ import { ImageUp, Loader2, Save, Shapes } from "lucide-react";
 import { SettingsField as Field, SettingsPanel as Panel, useToast } from "../../shared";
 import { adminApi } from "../../../lib/adminApi";
 import type { HomepageLogoDto } from "../../../types/api";
+import { Skeleton } from "../../shared/Skeleton";
 
 const MAX_BYTES = 1024 * 1024;
 const ACCEPTED = ["image/png", "image/webp"];
@@ -96,8 +97,31 @@ export default function HomepageLogoPanel() {
       description="Logo ini tampil di beranda di samping logo kampus. Ganti setiap tahun sesuai logo Lasallian DNA terbaru."
     >
       {loading ? (
-        <div className="flex items-center gap-2 text-sm text-gray-500">
-          <Loader2 className="h-4 w-4 animate-spin" /> Memuat logo...
+        <div role="status" aria-live="polite" className="grid gap-5 md:grid-cols-[1fr_1.2fr]">
+          <span className="sr-only">Memuat logo...</span>
+          <div>
+            <Skeleton className="mb-1.5 h-4 w-36" />
+            <div className="flex min-h-28 items-center gap-4 rounded-xl border border-dashed border-gray-300 bg-[#f5fdf9] px-4 py-5">
+              <Skeleton className="h-16 w-16 md:h-20 md:w-20" />
+              <Skeleton className="h-16 w-36 md:h-20 md:w-44" />
+            </div>
+            <Skeleton className="mt-2 h-3 w-4/5" />
+          </div>
+          <div className="flex flex-col gap-4">
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-10 w-48 rounded-xl" />
+              <Skeleton className="h-3 w-3/4" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-10 w-full rounded-xl" />
+              <Skeleton className="h-3 w-2/3" />
+            </div>
+            <div className="flex justify-end">
+              <Skeleton className="h-10 w-32 rounded-xl" />
+            </div>
+          </div>
         </div>
       ) : loadError ? (
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{loadError}</p>

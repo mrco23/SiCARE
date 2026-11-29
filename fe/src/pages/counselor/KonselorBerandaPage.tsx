@@ -155,6 +155,15 @@ export default function KonselorBerandaPage() {
     authProfile?.full_name?.trim() ||
     "Konselor";
 
+  // Sapaan memakai nama depan saja: gelar belakang (setelah koma) dan gelar depan
+  // berakhiran titik (mis. "Dr.", "Drs.") dilewati. "Giovanna Yudi, S.Psi., M.Psi." -> "Giovanna".
+  const counselorFirstName =
+    counselorName
+      .split(",")[0]
+      .trim()
+      .split(/\s+/)
+      .find((part) => part && !part.endsWith(".")) ?? counselorName;
+
   // Akun lama bisa belum punya jenis kelamin; gunakan sapaan netral.
   const greeting =
     profile?.gender === "female"
@@ -289,7 +298,7 @@ export default function KonselorBerandaPage() {
               {/* Tunggu profil (nama & jenis kelamin) selesai dimuat agar sapaan diketik sekali saja. */}
               <TypingGreeting
                 ready={profile !== null || !loading}
-                segments={[{ text: `${greeting}, ${counselorName}` }]}
+                segments={[{ text: `${greeting}, ${counselorFirstName}` }]}
               />
             </h1>
           </div>

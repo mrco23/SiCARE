@@ -290,7 +290,7 @@ export class FonnteService {
     };
 
     let response;
-    let responseText = "";
+    let responseText;
     try {
       response = await this.fetchFn(url, {
         method: "POST",
@@ -312,7 +312,7 @@ export class FonnteService {
       };
     }
 
-    let parsedBody = null;
+    let parsedBody;
     try {
       parsedBody = JSON.parse(responseText);
     } catch {

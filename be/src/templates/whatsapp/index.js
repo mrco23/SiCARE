@@ -70,7 +70,7 @@ export function formatIndonesianTimeWindow(startsAt, endsAt, timeZone = OPERATIO
 
   const pad = (n) => String(n).padStart(2, "0");
 
-  let startStr = "";
+  let startStr;
   let endStr = "";
   try {
     const timeFormatter = new Intl.DateTimeFormat("id-ID", {
@@ -146,7 +146,7 @@ export const WHATSAPP_TEMPLATES = {
 📥 *Permintaan Konseling Baru*
 Anda menerima permintaan jadwal konseling baru di SiCARE.
 
-🔖 Nomor Booking: ${ref}
+🔖 Nomor Permintaan: ${ref}
 👤 Klien: ${clientName}
 📅 Tanggal: ${date}
 ⏰ Waktu: ${time}
@@ -171,12 +171,12 @@ Terima kasih 🙏
 📨 *Permintaan Diterima*
 Permintaan jadwal konseling Anda telah kami terima dan sedang menunggu konfirmasi dari konselor.
 
-🔖 Nomor Booking: ${ref}
+🔖 Nomor Permintaan: ${ref}
 👤 Konselor: ${counselorName}
 📅 Tanggal: ${date}
 ⏰ Waktu: ${time}
 
-⏳ Kami akan mengirimkan pemberitahuan setelah konselor mengonfirmasi jadwal Anda. Detail booking dapat dilihat di website SiCARE.
+⏳ Kami akan mengirimkan pemberitahuan setelah konselor mengonfirmasi jadwal Anda. Detail permintaan konseling dapat dilihat di website SiCARE.
 
 ${SIGNATURE}`
     );
@@ -195,12 +195,12 @@ ${SIGNATURE}`
 ✅ *Jadwal Dikonfirmasi*
 Permintaan konseling Anda telah dikonfirmasi.
 
-🔖 Nomor Booking: ${ref}
+🔖 Nomor Permintaan: ${ref}
 👤 Konselor: ${counselorName}
 📅 Tanggal: ${date}
 ⏰ Waktu: ${time}
 ${roomInfo}
-👉 Silakan buka website SiCARE untuk melihat detail booking Anda.
+👉 Silakan buka website SiCARE untuk melihat detail sesi konseling Anda.
 
 ${SIGNATURE}`
     );
@@ -218,7 +218,7 @@ ${SIGNATURE}`
 ❌ *Permintaan Belum Dapat Dijadwalkan*
 Mohon maaf, permintaan konseling Anda belum dapat kami jadwalkan saat ini.
 
-🔖 Nomor Booking: ${ref}
+🔖 Nomor Permintaan: ${ref}
 👤 Konselor: ${counselorName}
 ${reason}
 👉 Silakan memilih jadwal atau konselor lain yang tersedia melalui website SiCARE.
@@ -240,7 +240,7 @@ Terima kasih atas pengertian Anda 🙏
 🔄 *Permintaan Jadwal Ulang*
 Terdapat permintaan penjadwalan ulang untuk sesi konseling Anda di SiCARE.
 
-🔖 Nomor Booking: ${ref}
+🔖 Nomor Permintaan: ${ref}
 👤 Diajukan oleh: ${initiator}
 ${reason}
 👉 Silakan buka website SiCARE untuk memilih atau meninjau slot jadwal pengganti.
@@ -261,7 +261,7 @@ ${SIGNATURE}`
 🚫 *Sesi Dibatalkan*
 Pemberitahuan bahwa sesi konseling Anda di SiCARE telah dibatalkan.
 
-🔖 Nomor Booking: ${ref}
+🔖 Nomor Permintaan: ${ref}
 👤 Dibatalkan oleh: ${initiator}
 ${reasonInfo}
 👉 Silakan kunjungi website SiCARE jika Anda ingin menjadwalkan sesi konseling baru.
@@ -283,7 +283,7 @@ ${SIGNATURE}`
 🔔 *Pengingat Sesi Besok*
 Anda memiliki jadwal sesi konseling besok di SiCARE.
 
-🔖 Nomor Booking: ${ref}
+🔖 Nomor Permintaan: ${ref}
 👤 Dengan: ${partnerName}
 📅 Tanggal: ${date}
 ⏰ Waktu: ${time}
@@ -307,7 +307,7 @@ ${SIGNATURE}`
 ☀️ *Pengingat Sesi Hari Ini*
 Anda memiliki jadwal sesi konseling hari ini di SiCARE.
 
-🔖 Nomor Booking: ${ref}
+🔖 Nomor Permintaan: ${ref}
 👤 Dengan: ${partnerName}
 ⏰ Waktu: ${time}
 ${roomInfo}
@@ -330,7 +330,7 @@ ${SIGNATURE}`
 ⏰ *Sesi Dimulai dalam 1 Jam*
 Sesi konseling Anda di SiCARE akan dimulai dalam 1 jam.
 
-🔖 Nomor Booking: ${ref}
+🔖 Nomor Permintaan: ${ref}
 👤 Dengan: ${partnerName}
 ⏰ Waktu: ${time}
 ${roomInfo}
@@ -352,7 +352,7 @@ ${SIGNATURE}`
 ⭐ *Bagaimana Sesi Konselingmu?*
 Sesi konseling Anda di SiCARE telah selesai. Terima kasih sudah meluangkan waktu.
 
-🔖 Nomor Booking: ${ref}
+🔖 Nomor Permintaan: ${ref}
 👤 Konselor: ${counselorName}
 📅 Tanggal: ${date}
 

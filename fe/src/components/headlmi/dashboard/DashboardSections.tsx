@@ -64,9 +64,9 @@ function SectionState({
 function buildMetrics(dashboard: AdminDashboardDto): Metric[] {
   return [
     {
-      label: "Total Booking",
+      label: "Total Permintaan",
       value: dashboard.bookings.total,
-      note: "Seluruh booking tercatat",
+      note: "Seluruh permintaan konseling tercatat",
       icon: Inbox,
       iconClass: "bg-emerald-50 text-emerald-700",
     },
@@ -192,7 +192,7 @@ export function ActivitySummary({
       >
         {!hasActivity ? (
           <div className="flex h-40 items-center justify-center text-center text-sm text-slate-400">
-            Belum ada aktivitas booking, sesi, atau feedback pada 6 bulan terakhir.
+            Belum ada aktivitas permintaan, sesi konseling, atau feedback pada 6 bulan terakhir.
           </div>
         ) : (
           <>
@@ -204,7 +204,7 @@ export function ActivitySummary({
                 <div key={month.month} className="min-w-0">
                   <div className="flex h-20 items-end rounded-lg bg-slate-50 p-1">
                     <div
-                      title={`${formatMonthKey(month.month)}: ${month.completed_sessions} sesi selesai, ${month.bookings} booking, ${month.feedback_count} feedback`}
+                      title={`${formatMonthKey(month.month)}: ${month.completed_sessions} sesi selesai, ${month.bookings} permintaan, ${month.feedback_count} feedback`}
                       className={`w-full rounded-md ${month.completed_sessions === maxValue && month.completed_sessions > 0 ? "bg-[#15803d]" : "bg-emerald-200"}`}
                       style={{
                         height: `${month.completed_sessions > 0 ? Math.max((month.completed_sessions / maxValue) * 100, 8) : 4}%`,
@@ -216,13 +216,13 @@ export function ActivitySummary({
                   </p>
                   <p className="text-center text-xs font-bold text-slate-700">{month.completed_sessions}</p>
                   <p className="truncate text-center text-[10px] text-slate-400">
-                    {month.bookings} booking
+                    {month.bookings} permintaan
                   </p>
                 </div>
               ))}
             </div>
             <p className="mt-4 text-[11px] text-slate-400">
-              Arahkan kursor ke batang untuk melihat jumlah booking dan feedback per bulan.
+              Arahkan kursor ke batang untuk melihat jumlah permintaan konseling dan feedback per bulan.
             </p>
           </>
         )}
@@ -282,7 +282,7 @@ export function CounselorSummary({
                     {counselor.counselor_name || "Konselor"}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {counselor.completed_sessions} sesi selesai · {counselor.bookings} booking
+                    {counselor.completed_sessions} sesi selesai · {counselor.bookings} permintaan
                   </p>
                 </div>
                 <Badge size="xs" className={`shrink-0 ${ counselor.average_rating !== null ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-500" }`} title={`${counselor.feedback_count} feedback`}>

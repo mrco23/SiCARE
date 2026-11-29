@@ -152,7 +152,7 @@ function ScheduleSection({ counselor, days }: { counselor: PublicCounselor; days
             state={{ counselorProfileId: counselor.profile_id }}
             className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-primary-dark sm:w-auto"
           >
-            Booking dengan konselor ini
+            Ajukan konseling dengan konselor ini
             <ArrowRight className="h-4 w-4" strokeWidth={2.4} />
           </Link>
           <p className="mt-2 text-[11px] text-gray-500">Kamu akan diminta masuk terlebih dahulu bila belum login.</p>

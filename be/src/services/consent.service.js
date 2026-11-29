@@ -166,7 +166,7 @@ export async function ensureBookingParticipants({ supabaseClient, bookingId }) {
     .maybeSingle();
 
   if (bError || !booking) {
-    throw new Error(`Booking ${bookingId} not found`);
+    throw new Error("Permintaan konseling tidak ditemukan.");
   }
 
   // 2. Fetch existing participants
@@ -272,7 +272,7 @@ export async function initializeConsentForParticipant({
     .maybeSingle();
 
   if (partError || !participant) {
-    throw new Error(`Participant ${participantId} not found in booking ${bookingId}`);
+    throw new Error("Peserta tidak ditemukan dalam sesi konseling ini.");
   }
 
   // 3. Check for existing active/pending consent
@@ -399,7 +399,7 @@ export async function createConsentInvitation({
       auth_tag: enc.tag,
       key_version: enc.keyVersion,
     });
-  } catch (encErr) {
+  } catch {
     // If table is omitted in simple unit mock tests, preserve execution
   }
 
@@ -663,8 +663,8 @@ export async function assertBookingReadinessAccess({ supabaseClient, bookingId, 
     .select("id,client_id,counselor_id")
     .eq("id", bookingId)
     .maybeSingle();
-  if (error) throw new HttpError(500, "BOOKING_READ_FAILED", "Booking tidak dapat dibaca.");
-  if (!booking) throw new HttpError(404, "BOOKING_NOT_FOUND", "Booking tidak ditemukan.");
+  if (error) throw new HttpError(500, "BOOKING_READ_FAILED", "Permintaan konseling tidak dapat dibaca.");
+  if (!booking) throw new HttpError(404, "BOOKING_NOT_FOUND", "Permintaan konseling tidak ditemukan.");
 
   if (authRole === "admin" || authRole === "head_lmi") return;
   if (authRole === "counselor" && booking.counselor_id === authUser.id) return;
@@ -679,7 +679,7 @@ export async function assertBookingReadinessAccess({ supabaseClient, bookingId, 
       .maybeSingle();
     if (participant) return;
   }
-  throw new HttpError(403, "BOOKING_ACCESS_FORBIDDEN", "Anda tidak memiliki akses ke status persetujuan booking ini.");
+  throw new HttpError(403, "BOOKING_ACCESS_FORBIDDEN", "Anda tidak memiliki akses ke status persetujuan sesi konseling ini.");
 }
 
 /**
@@ -732,7 +732,7 @@ export async function getBookingConsentStatus({ supabaseClient, bookingId }) {
     .eq("id", bookingId)
     .maybeSingle();
 
-  if (!booking) throw new Error("Booking not found");
+  if (!booking) throw new Error("Permintaan konseling tidak ditemukan.");
 
   const { data: participants } = await supa
     .from("booking_participants")
@@ -925,7 +925,7 @@ export async function assertBookingAcceptsConsent(supa, bookingId, nowMs = Date.
     .eq("id", bookingId)
     .maybeSingle();
   if (!booking || !CONSENT_SIGNABLE_BOOKING_STATUSES.includes(booking.status)) {
-    const err = new Error("Booking ini sudah tidak aktif (dibatalkan, ditolak, atau kedaluwarsa), sehingga consent tidak dapat ditandatangani.");
+    const err = new Error("Permintaan konseling ini sudah tidak aktif (dibatalkan, ditolak, atau kedaluwarsa), sehingga consent tidak dapat ditandatangani.");
     err.status = 409;
     err.code = "BOOKING_NOT_ACTIVE";
     throw err;
@@ -1349,14 +1349,14 @@ export async function validateGuestCapabilityState({
     .maybeSingle();
 
   if (bErr || !booking) {
-    const err = new Error("Booking konseling tidak ditemukan.");
+    const err = new Error("Permintaan konseling tidak ditemukan.");
     err.status = 404;
     err.code = "BOOKING_NOT_FOUND";
     throw err;
   }
 
   if (["cancelled", "rejected"].includes(booking.status)) {
-    const err = new Error(`Booking konseling telah ${booking.status === "cancelled" ? "dibatalkan" : "ditolak"}.`);
+    const err = new Error(`Permintaan konseling telah ${booking.status === "cancelled" ? "dibatalkan" : "ditolak"}.`);
     err.status = 403;
     err.code = "BOOKING_CANCELLED";
     throw err;
@@ -1602,15 +1602,15 @@ export async function resendConsentInvitation({
     .eq("id", bookingId)
     .maybeSingle();
 
-  if (bError || !booking) throw new Error("Booking tidak ditemukan.");
+  if (bError || !booking) throw new Error("Permintaan konseling tidak ditemukan.");
 
   if (authRole === "client" && booking.client_id !== authUser.id) {
-    const err = new Error("Anda tidak memiliki izin untuk mengelola undangan pada booking ini.");
+    const err = new Error("Anda tidak memiliki izin untuk mengelola undangan pada sesi konseling ini.");
     err.status = 403;
     throw err;
   }
   if (authRole === "counselor" && booking.counselor_id !== authUser.id) {
-    const err = new Error("Anda tidak memiliki izin untuk mengelola undangan pada booking ini.");
+    const err = new Error("Anda tidak memiliki izin untuk mengelola undangan pada sesi konseling ini.");
     err.status = 403;
     throw err;
   }
@@ -1623,7 +1623,7 @@ export async function resendConsentInvitation({
     .eq("booking_id", bookingId)
     .maybeSingle();
 
-  if (pError || !participant) throw new Error("Peserta tidak ditemukan dalam booking ini.");
+  if (pError || !participant) throw new Error("Peserta tidak ditemukan dalam sesi konseling ini.");
 
   if (participant.participant_status === "removed") {
     throw new Error("Peserta telah dihapus dari kelompok.");
@@ -1631,7 +1631,7 @@ export async function resendConsentInvitation({
 
   // Undangan hanya untuk booking terkonfirmasi yang jadwalnya belum berakhir.
   if (booking.status !== "confirmed") {
-    const err = new Error("Undangan hanya dapat dibuat untuk booking yang sudah dikonfirmasi.");
+    const err = new Error("Undangan hanya dapat dibuat untuk sesi konseling yang sudah dikonfirmasi.");
     err.status = 409;
     err.code = "BOOKING_NOT_CONFIRMED";
     throw err;
@@ -1754,16 +1754,16 @@ export async function getGroupConsentSummary({
     .eq("id", bookingId)
     .maybeSingle();
 
-  if (bErr || !booking) throw new Error("Booking tidak ditemukan.");
+  if (bErr || !booking) throw new Error("Permintaan konseling tidak ditemukan.");
 
   // 2. Authorization check
   if (authRole === "client" && booking.client_id !== authUser.id) {
-    const err = new Error("Anda tidak memiliki izin untuk melihat ringkasan persetujuan booking ini.");
+    const err = new Error("Anda tidak memiliki izin untuk melihat ringkasan persetujuan sesi konseling ini.");
     err.status = 403;
     throw err;
   }
   if (authRole === "counselor" && booking.counselor_id !== authUser.id) {
-    const err = new Error("Anda tidak memiliki izin untuk melihat ringkasan persetujuan booking ini.");
+    const err = new Error("Anda tidak memiliki izin untuk melihat ringkasan persetujuan sesi konseling ini.");
     err.status = 403;
     throw err;
   }
@@ -2184,20 +2184,20 @@ export async function removeGroupParticipant({
     .select("id,client_id,counselor_id,status,service_type")
     .eq("id", bookingId)
     .maybeSingle();
-  if (bookingError || !booking) throw participantError(404, "BOOKING_NOT_FOUND", "Booking tidak ditemukan.");
+  if (bookingError || !booking) throw participantError(404, "BOOKING_NOT_FOUND", "Permintaan konseling tidak ditemukan.");
 
   const owns =
     authRole === "admin" ||
     (authRole === "client" && booking.client_id === authUser.id) ||
     (authRole === "counselor" && booking.counselor_id === authUser.id);
   if (!owns) {
-    throw participantError(403, "BOOKING_FORBIDDEN", "Anda tidak memiliki izin untuk mengelola anggota booking ini.");
+    throw participantError(403, "BOOKING_FORBIDDEN", "Anda tidak memiliki izin untuk mengelola anggota sesi konseling ini.");
   }
   if (booking.service_type !== "group") {
-    throw participantError(409, "BOOKING_NOT_GROUP", "Hanya booking kelompok yang memiliki anggota.");
+    throw participantError(409, "BOOKING_NOT_GROUP", "Hanya sesi konseling kelompok yang memiliki anggota.");
   }
   if (!PARTICIPANT_EDITABLE_BOOKING_STATUSES.includes(booking.status)) {
-    throw participantError(409, "BOOKING_CLOSED", "Anggota tidak dapat diubah karena booking sudah ditutup.");
+    throw participantError(409, "BOOKING_CLOSED", "Anggota tidak dapat diubah karena sesi konseling sudah ditutup.");
   }
 
   const { data: session } = await supa

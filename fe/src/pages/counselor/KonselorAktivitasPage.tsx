@@ -1,12 +1,13 @@
 import Badge from "../../components/shared/Badge";
-import IconLabel from "../../components/shared/IconLabel";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
   Calendar,
+  CalendarClock,
   CheckCircle2,
+  ChevronRight,
   Clock,
   FileText,
   Info,
@@ -16,7 +17,6 @@ import {
   Play,
   Search,
   SlidersHorizontal,
-  Users,
   X,
   XCircle,
 } from "lucide-react";
@@ -28,7 +28,6 @@ import {
 } from "../../components/shared";
 import {
   formatBookingClientTitle,
-  formatBookingRepresentative,
   formatIsoDateId,
   formatIsoShortDateId,
   formatIsoTimeRangeWita,
@@ -40,7 +39,16 @@ import { formatWitaTime } from "../../lib/witaTime";
 import { sicareApi } from "../../lib/sicareApi";
 import { consentApi } from "../../lib/consentApi";
 import { GroupConsentModal } from "../../components/consent/GroupConsentModal";
+import { BookingDecisionModal } from "../../components/counselor/BookingDecisionModal";
 import { ClientIntakeView } from "../../components/counselor/ClientIntakeView";
+import {
+  CancelSessionModal,
+  type CancelSessionTarget,
+} from "../../components/counselor/CancelSessionModal";
+import {
+  SessionActionMenu,
+  type SessionMenuItem,
+} from "../../components/counselor/SessionActionMenu";
 import { hasUrgentIntake, URGENT_INTAKE_LABEL, urgentIntakeMessage } from "../../lib/intakeRisk";
 import type {
   BookingConsentReadinessDto,
@@ -109,6 +117,44 @@ function getSessionStatusBadge(status: SessionStatusApi) {
   }
 }
 
+type PrepChip = { tone: "ok" | "warn" | "muted" | "live"; text: string };
+
+const PREP_CHIP_STYLE: Record<PrepChip["tone"], string> = {
+  ok: "bg-emerald-50 text-emerald-700",
+  warn: "bg-amber-50 text-amber-700",
+  muted: "bg-gray-100 text-gray-600",
+  live: "bg-emerald-50 text-emerald-700",
+};
+
+/** "45 menit", "3 jam 40 menit", "2 hari". */
+function formatDuration(totalMinutes: number): string {
+  if (totalMinutes < 60) return `${totalMinutes} menit`;
+  if (totalMinutes < 24 * 60) {
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+    return m ? `${h} jam ${m} menit` : `${h} jam`;
+  }
+  return `${Math.round(totalMinutes / (24 * 60))} hari`;
+}
+
+function PrepChips({ chips }: { chips: PrepChip[] }) {
+  if (chips.length === 0) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {chips.map((chip) => (
+        <span
+          key={chip.text}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${PREP_CHIP_STYLE[chip.tone]}`}
+        >
+          {chip.tone === "ok" && <CheckCircle2 className="h-3 w-3" />}
+          {chip.tone === "live" && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />}
+          {chip.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export default function KonselorAktivitasPage() {
   const navigate = useNavigate();
 
@@ -125,13 +171,16 @@ export default function KonselorAktivitasPage() {
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [typeSheetOpen, setTypeSheetOpen] = useState(false);
   const [actionSheetSessionId, setActionSheetSessionId] = useState<string | null>(null);
+  // "Minta Jadwal Ulang" untuk sesi terjadwal: booking tidak dibatalkan, klien memilih jam pengganti.
+  const [rescheduleBooking, setRescheduleBooking] = useState<BookingRecordBaseDto | null>(null);
 
   const [transitionDialog, setTransitionDialog] = useState<{
     session: SessionListItemDto;
-    targetStatus: "ongoing" | "completed" | "cancelled";
+    targetStatus: "ongoing" | "completed";
   } | null>(null);
   const [transitionSubmitting, setTransitionSubmitting] = useState(false);
-  const [cancelReason, setCancelReason] = useState("");
+  // Pembatalan/penghentian sesi memakai CancelSessionModal bersama (juga dipakai halaman Jadwal).
+  const [cancelTarget, setCancelTarget] = useState<CancelSessionTarget | null>(null);
   // Catatan wajib diisi sebelum menyelesaikan sesi (disimpan bersama penyelesaian sesi).
   const [completionNotes, setCompletionNotes] = useState({ counselor: "", client: "", followUp: "" });
   const [transitionError, setTransitionError] = useState<string | null>(null);
@@ -150,6 +199,76 @@ export default function KonselorAktivitasPage() {
   const startBlockReason = (session: SessionListItemDto): string | null =>
     sessionStartTimeBlockReason(session.starts_at, session.ends_at, now) ??
     consentBlockReason(session.booking_id, consentReadiness);
+
+  const openCancel = (session: SessionListItemDto) => {
+    setCancelTarget({
+      sessionId: session.id,
+      clientLabel: formatBookingClientTitle(bookings.find((b) => b.id === session.booking_id)),
+      scheduleLabel: `${formatIsoDateId(session.starts_at)} · ${formatIsoTimeRangeWita(session.starts_at, session.ends_at)}`,
+      ongoing: session.status === "ongoing",
+    });
+  };
+
+  /** Aksi jarang dipakai untuk menu ⋯ (kartu desktop dan header Detail Sesi). */
+  const sessionMenuItems = (
+    session: SessionListItemDto,
+    booking: BookingRecordBaseDto | undefined,
+    includeDetail: boolean,
+  ): SessionMenuItem[] => {
+    const items: SessionMenuItem[] = [];
+    if (includeDetail) {
+      items.push({ label: "Lihat detail & formulir", icon: Info, onSelect: () => void handleOpenDetail(session.id) });
+    }
+    if (session.status === "scheduled" || session.status === "ongoing") {
+      items.push({ label: "Status persetujuan", icon: FileText, onSelect: () => setConsentModalBookingId(session.booking_id) });
+    }
+    if (session.status === "scheduled" && booking) {
+      items.push({ label: "Minta jadwal ulang", icon: CalendarClock, tone: "warning", onSelect: () => setRescheduleBooking(booking) });
+    }
+    if (session.status === "scheduled" || session.status === "ongoing") {
+      const ongoing = session.status === "ongoing";
+      items.push({
+        label: ongoing ? "Hentikan sesi" : "Batalkan sesi",
+        icon: XCircle,
+        tone: "danger",
+        separated: true,
+        hint: ongoing
+          ? undefined
+          : "Hanya untuk rujukan, di luar kompetensi, klien tidak lagi berhak, atau cuti panjang. Bila hanya berhalangan, gunakan jadwal ulang.",
+        onSelect: () => openCancel(session),
+      });
+    }
+    return items;
+  };
+
+  /** Status persiapan singkat: consent (dari readiness) dan waktu menuju/sejak sesi dimulai. */
+  const prepChips = (session: SessionListItemDto): PrepChip[] => {
+    const chips: PrepChip[] = [];
+    if (session.status === "scheduled") {
+      const readiness = consentReadiness[session.booking_id];
+      if (readiness) {
+        const group = readiness.service_type === "group";
+        chips.push(
+          readiness.is_fully_consented
+            ? { tone: "ok", text: group ? "Consent lengkap" : "Consent ditandatangani" }
+            : {
+                tone: "warn",
+                text: group
+                  ? `Consent ${readiness.signed_participants}/${readiness.total_participants} anggota`
+                  : "Consent belum ditandatangani",
+              },
+        );
+      }
+      const minutes = Math.round((Date.parse(session.starts_at) - now) / 60_000);
+      if (minutes > 0) chips.push({ tone: "muted", text: `Mulai dalam ${formatDuration(minutes)}` });
+    }
+    if (session.status === "ongoing") {
+      const since = Date.parse(session.started_at ?? session.starts_at);
+      const minutes = Math.max(0, Math.round((now - since) / 60_000));
+      chips.push({ tone: "live", text: `Berjalan ${formatDuration(minutes)}` });
+    }
+    return chips;
+  };
 
   const toast = useToast();
 
@@ -384,11 +503,6 @@ export default function KonselorAktivitasPage() {
 
     try {
       const { session, targetStatus } = transitionDialog;
-      const reason = cancelReason.trim();
-      if (targetStatus === "cancelled" && reason.length < 3) {
-        setTransitionError("Tuliskan alasan pembatalan (minimal 3 karakter) agar klien mengetahuinya.");
-        return;
-      }
       const counselorNote = completionNotes.counselor.trim();
       const clientNote = completionNotes.client.trim();
       const followUp = completionNotes.followUp.trim();
@@ -398,12 +512,10 @@ export default function KonselorAktivitasPage() {
       }
       const result = await sicareApi.transitionSession(session.id, {
         status: targetStatus,
-        ...(targetStatus === "cancelled" ? { reason } : {}),
         ...(targetStatus === "completed"
           ? { counselor_note: counselorNote, client_note: clientNote, ...(followUp ? { follow_up: followUp } : {}) }
           : {}),
       });
-      setCancelReason("");
       if (targetStatus === "completed") setCompletionNotes({ counselor: "", client: "", followUp: "" });
 
       const booking = bookingMap.get(session.booking_id);
@@ -430,10 +542,8 @@ export default function KonselorAktivitasPage() {
       if (targetStatus === "ongoing") {
         toast.success(`Sesi dengan ${clientTitle} telah dimulai.`);
         setSelectedSessionId(result.id);
-      } else if (targetStatus === "completed") {
-        toast.success(`Sesi dengan ${clientTitle} telah diselesaikan.`);
       } else {
-        toast.info(`Sesi dengan ${clientTitle} telah dibatalkan dan ketersediaan jadwal dibuka kembali.`);
+        toast.success(`Sesi dengan ${clientTitle} telah diselesaikan.`);
       }
 
       const fresh = await fetchActivityData();
@@ -541,158 +651,98 @@ export default function KonselorAktivitasPage() {
                               : "Individu"}
                           </Badge>
                         </div>
-                        <p className="mt-1 text-xs text-gray-500">
-                          ID Sesi:{" "}
-                          <code className="font-mono">{selectedSession.id}</code>{" "}
-                          · ID Booking:{" "}
-                          <code className="font-mono">
-                            {selectedSession.booking_id}
-                          </code>
+                        <p className="mt-1 text-sm text-gray-600">
+                          {formatIsoDateId(selectedSession.starts_at)} ·{" "}
+                          {formatIsoTimeRangeWita(selectedSession.starts_at, selectedSession.ends_at)} ·{" "}
+                          {selectedSession.room?.trim() || "Ruang Konseling LMI"}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      {selectedSession.status === "scheduled" && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setTransitionError(null);
-                              setTransitionDialog({
-                                session: selectedSession,
-                                targetStatus: "cancelled",
-                              });
-                            }}
-                            className="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                    {(selectedSession.status === "scheduled" || selectedSession.status === "ongoing") && (
+                      <div className="flex w-full items-center gap-2 sm:w-auto">
+                        <button
+                          type="button"
+                          disabled={selectedSession.status === "scheduled" && Boolean(startBlockReason(selectedSession))}
+                          title={selectedSession.status === "scheduled" ? startBlockReason(selectedSession) ?? undefined : undefined}
+                          onClick={() => {
+                            setTransitionError(null);
+                            setTransitionDialog({
+                              session: selectedSession,
+                              targetStatus: selectedSession.status === "ongoing" ? "completed" : "ongoing",
+                            });
+                          }}
+                          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#064E3B] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#053e2f] disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 disabled:hover:bg-gray-200 sm:flex-none"
+                        >
+                          {selectedSession.status === "ongoing" ? (
+                            <>
+                              <CheckCircle2 className="h-4 w-4" />
+                              Selesaikan Sesi
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-4 w-4" />
+                              Mulai Sesi
+                            </>
+                          )}
+                        </button>
+                        <SessionActionMenu
+                          size="lg"
+                          items={sessionMenuItems(selectedSession, booking, false)}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedSession.status === "scheduled" && startBlockReason(selectedSession) && (
+                    <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                      {startBlockReason(selectedSession)}
+                    </p>
+                  )}
+
+                  {/* Checklist persiapan sesi */}
+                  {(selectedSession.status === "scheduled" || selectedSession.status === "ongoing") && (() => {
+                    const readiness = consentReadiness[selectedSession.booking_id];
+                    const consentDone = selectedSession.status === "ongoing" || Boolean(readiness?.is_fully_consented);
+                    const consentText = selectedSession.status === "ongoing" || !readiness
+                      ? "Informed consent"
+                      : readiness.is_fully_consented
+                        ? "Consent ditandatangani"
+                        : readiness.service_type === "group"
+                          ? `Consent ${readiness.signed_participants}/${readiness.total_participants} anggota`
+                          : "Consent belum ditandatangani";
+                    const steps = [
+                      { text: "Jadwal dikonfirmasi", done: true },
+                      { text: consentText, done: consentDone },
+                      {
+                        text: selectedSession.status === "ongoing" ? "Sesi berlangsung" : "Mulai sesi",
+                        done: selectedSession.status === "ongoing",
+                      },
+                    ];
+                    return (
+                      <ol className="mt-4 grid gap-2 text-sm sm:grid-cols-3" aria-label="Persiapan sesi">
+                        {steps.map((step, i) => (
+                          <li
+                            key={step.text}
+                            className={`flex items-center gap-2 rounded-xl px-3 py-2.5 ${
+                              step.done ? "bg-emerald-50/70 text-gray-800" : "bg-gray-50 text-gray-600"
+                            }`}
                           >
-                            <IconLabel icon={XCircle}>Urungkan Sesi</IconLabel>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConsentModalBookingId(selectedSession.booking_id)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition"
-                          >
-                            <FileText className="h-4 w-4 text-emerald-800" />
-                            <span>Persetujuan</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={Boolean(
-                              startBlockReason(selectedSession),
+                            {step.done ? (
+                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#064E3B] text-white">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              </span>
+                            ) : (
+                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-gray-300 text-[11px] font-bold text-gray-400">
+                                {i + 1}
+                              </span>
                             )}
-                            title={
-                              startBlockReason(selectedSession) ??
-                              undefined
-                            }
-                            onClick={() => {
-                              setTransitionError(null);
-                              setTransitionDialog({
-                                session: selectedSession,
-                                targetStatus: "ongoing",
-                              });
-                            }}
-                            className="inline-flex items-center gap-2 rounded-xl bg-[#064E3B] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#053e2f] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 disabled:hover:bg-gray-300"
-                          >
-                            <Play className="h-4 w-4" />
-                            Mulai Sesi
-                          </button>
-                        </>
-                      )}
-                      {selectedSession.status === "scheduled" &&
-                        startBlockReason(selectedSession) && (
-                          <p className="mt-1 w-full text-xs font-medium text-amber-700">
-                            {startBlockReason(selectedSession)}
-                          </p>
-                        )}
-
-                      {selectedSession.status === "ongoing" && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setTransitionError(null);
-                              setTransitionDialog({
-                                session: selectedSession,
-                                targetStatus: "cancelled",
-                              });
-                            }}
-                            className="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50"
-                          >
-                            <IconLabel icon={XCircle}>Hentikan Sesi</IconLabel>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setTransitionError(null);
-                              setTransitionDialog({
-                                session: selectedSession,
-                                targetStatus: "completed",
-                              });
-                            }}
-                            className="inline-flex items-center gap-2 rounded-xl bg-[#064E3B] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#053e2f]"
-                          >
-                            <CheckCircle2 className="h-4 w-4" />
-                            Selesaikan Sesi
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Metadata Sesi */}
-                  <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-4">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
-                        <Calendar className="h-4 w-4 text-[#064E3B]" />
-                        Tanggal Sesi
-                      </div>
-                      <p className="mt-1.5 text-sm font-bold text-gray-900">
-                        {formatIsoDateId(selectedSession.starts_at)}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-4">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
-                        <Clock className="h-4 w-4 text-[#064E3B]" />
-                        Waktu Terjadwal
-                      </div>
-                      <p className="mt-1.5 text-sm font-bold text-gray-900">
-                        {formatIsoTimeRangeWita(
-                          selectedSession.starts_at,
-                          selectedSession.ends_at,
-                        )}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-4">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
-                        <MapPin className="h-4 w-4 text-[#064E3B]" />
-                        Lokasi Ruangan
-                      </div>
-                      <p className="mt-1.5 text-sm font-bold text-gray-900">
-                        {selectedSession.room?.trim() || "Ruang Konseling LMI"}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-4">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
-                        <Users className="h-4 w-4 text-[#064E3B]" />
-                        Informasi Peserta
-                      </div>
-                      <p className="mt-1.5 text-sm font-bold text-gray-900">
-                        ID Klien:{" "}
-                        {booking?.client_id
-                          ? `#${booking.client_id.slice(0, 8).toUpperCase()}`
-                          : "—"}
-                      </p>
-                      <p className="mt-0.5 text-xs text-gray-500">
-                        {booking?.service_type === "group"
-                          ? `Perwakilan: ${formatBookingRepresentative(booking) ?? "—"}`
-                          : "Konseling Individu"}
-                      </p>
-                    </div>
-                  </div>
+                            {step.text}
+                          </li>
+                        ))}
+                      </ol>
+                    );
+                  })()}
 
                   {/* Timestamp Pelaksanaan Sesi */}
                   {(selectedSession.started_at ||
@@ -772,46 +822,45 @@ export default function KonselorAktivitasPage() {
                     </div>
                   )}
 
-                  {/* Formulir Klien */}
-                  <div className="mt-6 rounded-xl border border-gray-200 bg-gray-50 p-4">
-                    <div className="flex items-start gap-3">
-                      <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#064E3B]" />
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-sm font-bold text-gray-900">
-                          Formulir Klien
-                        </h3>
-                        {booking?.intake_answers === undefined ? (
-                          <p className="mt-1 text-xs leading-relaxed text-gray-600">
-                            Jawaban formulir klien belum dapat ditampilkan di halaman ini.
-                          </p>
-                        ) : (
-                          <>
-                            <p className="mt-1 text-xs leading-relaxed text-gray-600">
-                              Diisi klien saat mengajukan permintaan ini. Jaga kerahasiaan isi formulir ini.
-                            </p>
-                            <div className="mt-3">
-                              {hasUrgentIntake(booking.intake_answers) && (
-                        <div role="alert" className="mb-3 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs leading-relaxed text-red-800">
-                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-                          <span>
-                            <strong>{URGENT_INTAKE_LABEL}.</strong> {urgentIntakeMessage(booking.intake_answers)}
-                          </span>
-                        </div>
-                              )}
-                              <ClientIntakeView
-                                intake={booking.intake_answers}
-                                emptyText="Klien tidak mengisi formulir saat mengajukan permintaan ini."
-                              />
-                            </div>
-                          </>
-                        )}
-                        <p className="mt-4 border-t border-gray-200 pt-3 text-xs leading-relaxed text-gray-500">
-                          Catatan konseling (catatan konselor, catatan untuk klien, dan rencana
-                          tindak lanjut) ditambahkan dari halaman Riwayat Konseling setelah sesi
-                          ini selesai.
+                  {/* Formulir Klien: ringkasan sekilas lalu jawaban uraian yang bisa dilipat. */}
+                  <div className="mt-6">
+                    <h3 className="font-[Montserrat] text-base font-bold text-gray-900">
+                      Formulir Klien
+                    </h3>
+                    {booking?.intake_answers === undefined ? (
+                      <p className="mt-1 text-xs leading-relaxed text-gray-600">
+                        Jawaban formulir klien belum dapat ditampilkan di halaman ini.
+                      </p>
+                    ) : (
+                      <>
+                        <p className="mt-0.5 text-xs text-gray-500">
+                          Diisi klien saat mengajukan permintaan ini. Jaga kerahasiaan isi formulir ini.
                         </p>
-                      </div>
-                    </div>
+                        {hasUrgentIntake(booking.intake_answers) && (
+                          <div
+                            role="alert"
+                            className="mt-3 flex items-start gap-3 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm leading-relaxed text-red-800"
+                          >
+                            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+                            <span>
+                              <strong>{URGENT_INTAKE_LABEL}.</strong>{" "}
+                              {urgentIntakeMessage(booking.intake_answers)}
+                            </span>
+                          </div>
+                        )}
+                        <div className="mt-4">
+                          <ClientIntakeView
+                            collapsible
+                            intake={booking.intake_answers}
+                            emptyText="Klien tidak mengisi formulir saat mengajukan permintaan ini."
+                          />
+                        </div>
+                      </>
+                    )}
+                    <p className="mt-4 text-xs leading-relaxed text-gray-500">
+                      Catatan konseling (catatan konselor, catatan untuk klien, dan rencana tindak
+                      lanjut) ditambahkan dari halaman Riwayat Konseling setelah sesi ini selesai.
+                    </p>
                   </div>
                 </div>
               </div>
@@ -933,7 +982,7 @@ export default function KonselorAktivitasPage() {
                   Tidak ada sesi pada kategori ini
                 </p>
                 <p className="mt-1 text-sm text-gray-500">
-                  Sesi baru akan muncul secara otomatis setelah Anda menyetujui permintaan booking
+                  Sesi baru akan muncul secara otomatis setelah Anda menyetujui permintaan konseling
                   klien.
                 </p>
                 <button
@@ -1040,6 +1089,20 @@ export default function KonselorAktivitasPage() {
                             <p className="mt-1.5 text-[11px] font-medium text-amber-700">{blockReason}</p>
                           )}
                           {(isOngoing || isScheduled) && (
+                            <div className={`mt-2.5 grid gap-2 ${isScheduled && booking ? "grid-cols-2" : "grid-cols-1"}`}>
+                            {isScheduled && booking && (
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setRescheduleBooking(booking);
+                                }}
+                                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+                              >
+                                <CalendarClock className="h-3.5 w-3.5" />
+                                Jadwal Ulang
+                              </button>
+                            )}
                             <button
                               type="button"
                               disabled={isScheduled && Boolean(blockReason)}
@@ -1047,7 +1110,7 @@ export default function KonselorAktivitasPage() {
                                 event.stopPropagation();
                                 openTransition(isOngoing ? "completed" : "ongoing");
                               }}
-                              className="mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] text-xs font-semibold text-white transition hover:bg-[#053e2f] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 disabled:hover:bg-gray-300"
+                              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] text-xs font-semibold text-white transition hover:bg-[#053e2f] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 disabled:hover:bg-gray-300"
                             >
                               {isOngoing ? (
                                 <>
@@ -1061,6 +1124,7 @@ export default function KonselorAktivitasPage() {
                                 </>
                               )}
                             </button>
+                            </div>
                           )}
                         </div>
                       </div>
@@ -1068,7 +1132,18 @@ export default function KonselorAktivitasPage() {
 
                     {/* ===== Layar sedang ke atas: kartu seperti sebelumnya ===== */}
                     <div
-                      className={`hidden rounded-2xl border bg-white p-5 shadow-xs transition sm:block ${
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => void handleOpenDetail(session.id)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          void handleOpenDetail(session.id);
+                        }
+                      }}
+                      aria-label={`Detail sesi ${title}`}
+                      className={`hidden cursor-pointer rounded-2xl border bg-white p-5 shadow-xs transition hover:shadow-sm sm:block ${
                         isOngoing
                           ? "border-[#064E3B] ring-2 ring-[#064E3B]/10"
                           : "border-gray-200 hover:border-gray-300"
@@ -1096,6 +1171,12 @@ export default function KonselorAktivitasPage() {
                                   ? `Kelompok · ${booking.participant_count} orang`
                                   : "Individu"}
                               </Badge>
+                              {(isScheduled || isOngoing) && hasUrgentIntake(booking?.intake_answers) && (
+                                <Badge size="md" weight="semibold" className="gap-1 bg-red-50 text-red-700 ring-1 ring-inset ring-red-200">
+                                  <AlertCircle className="h-3.5 w-3.5" />
+                                  {URGENT_INTAKE_LABEL}
+                                </Badge>
+                              )}
                             </div>
 
                             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600">
@@ -1121,101 +1202,48 @@ export default function KonselorAktivitasPage() {
                                 </span>
                               )}
                             </div>
-                            {session.status === "scheduled" &&
-                              startBlockReason(session) && (
-                                <p className="mt-1.5 text-xs font-medium text-amber-700">
-                                  {startBlockReason(session)}
-                                </p>
-                              )}
+                            <PrepChips chips={prepChips(session)} />
+                            {blockReason && (
+                              <p className="mt-1.5 text-xs font-medium text-amber-700">
+                                {blockReason}
+                              </p>
+                            )}
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => void handleOpenDetail(session.id)}
-                            className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 sm:text-sm"
-                          >
-                            Detail Sesi
-                          </button>
-
-                          {session.status === "scheduled" && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTransitionError(null);
-                                  setTransitionDialog({
-                                    session,
-                                    targetStatus: "cancelled",
-                                  });
-                                }}
-                                className="rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 sm:text-sm"
-                              >
-                                <IconLabel icon={X}>Urungkan</IconLabel>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConsentModalBookingId(session.booking_id)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition sm:text-sm"
-                              >
-                                <FileText className="h-3.5 w-3.5 text-emerald-800" />
-                                <span>Persetujuan</span>
-                              </button>
-                              <button
-                                type="button"
-                                disabled={Boolean(
-                                  startBlockReason(session),
-                                )}
-                                title={
-                                  startBlockReason(session) ??
-                                  undefined
-                                }
-                                onClick={() => {
-                                  setTransitionError(null);
-                                  setTransitionDialog({
-                                    session,
-                                    targetStatus: "ongoing",
-                                  });
-                                }}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#053e2f] sm:text-sm disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 disabled:hover:bg-gray-300"
-                              >
-                                <Play className="h-3.5 w-3.5" />
-                                Mulai Sesi
-                              </button>
-                            </>
+                        {/* Satu aksi utama sesuai status; aksi lain di menu ⋯. Klik kartu = Detail Sesi. */}
+                        <div className="flex items-center gap-2 lg:shrink-0">
+                          {isScheduled || isOngoing ? (
+                            <button
+                              type="button"
+                              disabled={isScheduled && Boolean(blockReason)}
+                              title={blockReason ?? undefined}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openTransition(isOngoing ? "completed" : "ongoing");
+                              }}
+                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#053e2f] disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 disabled:hover:bg-gray-200 lg:flex-none"
+                            >
+                              {isOngoing ? (
+                                <>
+                                  <CheckCircle2 className="h-4 w-4" />
+                                  Selesaikan Sesi
+                                </>
+                              ) : (
+                                <>
+                                  <Play className="h-4 w-4" />
+                                  Mulai Sesi
+                                </>
+                              )}
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#064E3B]">
+                              Lihat detail
+                              <ChevronRight className="h-4 w-4" />
+                            </span>
                           )}
-
-                          {session.status === "ongoing" && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTransitionError(null);
-                                  setTransitionDialog({
-                                    session,
-                                    targetStatus: "cancelled",
-                                  });
-                                }}
-                                className="rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 sm:text-sm"
-                              >
-                                <IconLabel icon={X}>Hentikan</IconLabel>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTransitionError(null);
-                                  setTransitionDialog({
-                                    session,
-                                    targetStatus: "completed",
-                                  });
-                                }}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#053e2f] sm:text-sm"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                Selesaikan Sesi
-                              </button>
-                            </>
+                          {(isScheduled || isOngoing) && (
+                            <SessionActionMenu items={sessionMenuItems(session, booking, true)} />
                           )}
                         </div>
                       </div>
@@ -1244,11 +1272,7 @@ export default function KonselorAktivitasPage() {
               <h2 className="text-lg font-bold text-gray-900">
                 {transitionDialog.targetStatus === "ongoing"
                   ? "Mulai Sesi Konseling?"
-                  : transitionDialog.targetStatus === "completed"
-                    ? "Selesaikan Sesi Konseling?"
-                    : transitionDialog.session.status === "ongoing"
-                      ? "Hentikan Sesi Konseling?"
-                      : "Urungkan Sesi Konseling?"}
+                  : "Selesaikan Sesi Konseling?"}
               </h2>
               <button
                 type="button"
@@ -1266,13 +1290,8 @@ export default function KonselorAktivitasPage() {
                 ? `Status sesi dengan ${formatBookingClientTitle(
                     bookingMap.get(transitionDialog.session.booking_id),
                   )} akan diubah menjadi sedang berlangsung dan klien menerima notifikasi.`
-                : transitionDialog.targetStatus === "completed"
-                  ? "Isi catatan sesi terlebih dahulu. Setelah disimpan, sesi ditandai selesai dan klien menerima notifikasi untuk memberikan ulasan."
-                  : transitionDialog.session.status === "ongoing"
-                    ? "Sesi dan booking terkait akan dihentikan dan ketersediaan Anda dibuka kembali. Klien menerima notifikasi beserta alasan di bawah, dan pengingat yang belum terkirim dibatalkan."
-                    : "Sesi dan booking terkait akan dibatalkan dan ketersediaan Anda dibuka kembali. Klien menerima notifikasi beserta alasan di bawah, dan pengingat yang belum terkirim dibatalkan."}
+                : "Isi catatan sesi terlebih dahulu. Setelah disimpan, sesi ditandai selesai dan klien menerima notifikasi untuk memberikan ulasan."}
             </p>
-
             {transitionDialog.targetStatus === "completed" && (
               <div className="mt-4 space-y-4">
                 <label className="block text-sm font-semibold text-gray-900">
@@ -1320,24 +1339,6 @@ export default function KonselorAktivitasPage() {
               </div>
             )}
 
-            {transitionDialog.targetStatus === "cancelled" && (
-              <label className="mt-4 block text-sm font-semibold text-gray-900">
-                Alasan pembatalan <span className="text-red-600">*</span>
-                <textarea
-                  value={cancelReason}
-                  onChange={(event) => setCancelReason(event.target.value)}
-                  maxLength={1000}
-                  rows={3}
-                  disabled={transitionSubmitting}
-                  placeholder="Contoh: Konselor berhalangan karena tugas mendadak. Silakan buat booking baru."
-                  className="mt-2 w-full rounded-xl border border-gray-300 p-3 text-sm font-normal outline-none focus:border-[#064E3B] focus:ring-4 focus:ring-[#064E3B]/15"
-                />
-                <span className="mt-1 block text-xs font-normal text-gray-500">
-                  Alasan ini dikirim ke klien. Jangan tuliskan isi konseling.
-                </span>
-              </label>
-            )}
-
             {transitionError && (
               <div
                 role="alert"
@@ -1378,32 +1379,46 @@ export default function KonselorAktivitasPage() {
                 type="button"
                 disabled={transitionSubmitting}
                 onClick={() => void handleConfirmTransition()}
-                className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
-                  transitionDialog.targetStatus === "cancelled"
-                    ? "bg-red-600 hover:bg-red-700"
-                    : "bg-[#064E3B] hover:bg-[#053e2f]"
-                }`}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#064E3B] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#053e2f] disabled:opacity-50"
               >
                 {transitionSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : transitionDialog.targetStatus === "ongoing" ? (
                   <Play className="h-4 w-4" />
-                ) : transitionDialog.targetStatus === "completed" ? (
-                  <CheckCircle2 className="h-4 w-4" />
                 ) : (
-                  <XCircle className="h-4 w-4" />
+                  <CheckCircle2 className="h-4 w-4" />
                 )}
                 {transitionDialog.targetStatus === "ongoing"
                   ? "Ya, Mulai Sesi"
-                  : transitionDialog.targetStatus === "completed"
-                    ? "Ya, Selesaikan Sesi"
-                    : transitionDialog.session.status === "ongoing"
-                      ? "Ya, Hentikan Sesi"
-                      : "Ya, Urungkan Sesi"}
+                  : "Ya, Selesaikan Sesi"}
               </button>
             </div>
           </div>
         </div>
+      )}
+
+      {cancelTarget && (
+        <CancelSessionModal
+          target={cancelTarget}
+          onClose={() => setCancelTarget(null)}
+          onCancelled={async (result) => {
+            setCancelTarget(null);
+            setSessions((prev) => prev.map((item) => (item.id === result.id ? result : item)));
+            toast.info(
+              `Sesi dengan ${cancelTarget.clientLabel} telah ${
+                cancelTarget.ongoing ? "dihentikan" : "dibatalkan"
+              } dan ketersediaan jadwal dibuka kembali.`,
+            );
+            try {
+              const fresh = await fetchActivityData();
+              setSessions(fresh.sessions);
+              setBookings(fresh.bookings);
+              setLastSyncedAt(Date.now());
+            } catch {
+              // Pembatalan sudah dikonfirmasi server; daftar diperbarui saat muat ulang berikutnya.
+            }
+          }}
+        />
       )}
 
       {consentModalBookingId && (
@@ -1411,6 +1426,22 @@ export default function KonselorAktivitasPage() {
           bookingId={consentModalBookingId}
           isOpen={Boolean(consentModalBookingId)}
           onClose={() => setConsentModalBookingId(null)}
+        />
+      )}
+
+      {rescheduleBooking && (
+        <BookingDecisionModal
+          booking={rescheduleBooking}
+          action="reschedule"
+          onClose={() => setRescheduleBooking(null)}
+          onSuccess={() => {
+            const clientTitle = formatBookingClientTitle(rescheduleBooking);
+            setRescheduleBooking(null);
+            toast.info(
+              `Permintaan jadwal ulang dikirim ke ${clientTitle}. Klien memilih jam pengganti dari ketersediaan Anda.`,
+            );
+            void handleManualRefresh();
+          }}
         />
       )}
 
@@ -1517,13 +1548,22 @@ export default function KonselorAktivitasPage() {
                   type="button"
                   onClick={() => {
                     setActionSheetSessionId(null);
-                    setTransitionError(null);
-                    setTransitionDialog({ session: actionSheetSession, targetStatus: "cancelled" });
+                    openCancel(actionSheetSession);
                   }}
-                  className="flex w-full items-center gap-3 py-3 text-left text-sm font-semibold text-red-600"
+                  className="flex w-full items-start gap-3 py-3 text-left text-sm font-semibold text-red-600"
                 >
-                  <XCircle className="h-4 w-4" />
-                  {actionSheetSession.status === "ongoing" ? "Hentikan Sesi" : "Urungkan"}
+                  <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  {actionSheetSession.status === "ongoing" ? (
+                    "Hentikan Sesi"
+                  ) : (
+                    <span>
+                      Batalkan sesi
+                      <span className="mt-0.5 block text-[11px] font-normal text-gray-500">
+                        Hanya untuk rujukan, di luar kompetensi, klien tidak lagi berhak, atau cuti
+                        panjang. Bila hanya berhalangan, gunakan Jadwal Ulang.
+                      </span>
+                    </span>
+                  )}
                 </button>
               )}
             </div>

@@ -380,9 +380,9 @@ export default function AdminAkunPage() {
   /** Ringkasan booking yang ikut dibatalkan otomatis, untuk pesan toast admin. */
   const bookingCleanupNote = (result: AccountBookingCleanupDto): string => {
     const parts: string[] = [];
-    if (result.cancelled_bookings) parts.push(`${result.cancelled_bookings} booking aktif dibatalkan dan pihak terkait diberi tahu`);
+    if (result.cancelled_bookings) parts.push(`${result.cancelled_bookings} permintaan/sesi konseling aktif dibatalkan dan pihak terkait diberi tahu`);
     if (result.ongoing_bookings_kept) parts.push(`${result.ongoing_bookings_kept} sesi yang sedang berlangsung dibiarkan`);
-    if (result.booking_cleanup_failed) parts.push("sebagian booking gagal dibatalkan otomatis, periksa halaman Konseling");
+    if (result.booking_cleanup_failed) parts.push("sebagian permintaan konseling gagal dibatalkan otomatis, periksa halaman Konseling");
     return parts.length ? ` ${parts.join("; ")}.` : "";
   };
 

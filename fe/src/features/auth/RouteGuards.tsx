@@ -5,7 +5,7 @@ import { getRoleHomePath } from "./auth-helpers";
 import { useAuth } from "./useAuth";
 import type { AppRole } from "../../types/auth";
 
-function AuthLoadingScreen() {
+export function AuthLoadingScreen() {
   return (
     <main className="grid min-h-dvh place-items-center bg-bg px-6 text-text-base">
       <div className="flex items-center gap-3 text-sm text-text-muted" role="status">

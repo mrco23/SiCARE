@@ -129,12 +129,13 @@ function Navbar() {
         </span>
       </Link>
 
-      {/* Ikon Notifikasi di sebelah kiri dekorasi Tiga Gunung (tanpa background/border/shadow/ring) */}
-      <div className="absolute right-[174px] top-1/2 -translate-y-1/2 z-40 flex items-center">
+      {/* Ikon Notifikasi. Layar kecil: tepat di samping foto profil (di atas dekorasi gunung,
+          ikon putih) agar tidak menimpa logo SiCARE. Desktop: di kiri dekorasi Tiga Gunung. */}
+      <div className="absolute right-[60px] top-1/2 z-40 flex -translate-y-1/2 items-center lg:right-[174px]">
         <NotificationBell
           role="counselor"
           wrapperClassName="relative shrink-0"
-          buttonClassName="flex h-9 w-9 items-center justify-center rounded-full text-slate-700 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          buttonClassName="flex h-9 w-9 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:text-slate-700 lg:hover:bg-transparent lg:hover:text-primary lg:focus-visible:ring-primary/40"
         />
       </div>
 

@@ -378,7 +378,7 @@ export async function buildCounselingReportPdf(data, { role, signer, now = new D
   layout.table(
     [{ header: "Uraian", width: 3 }, { header: "Jumlah", width: 1, align: "right" }],
     [
-      ["Total booking dan sesi", data.totals.sessions],
+      ["Total permintaan dan sesi konseling", data.totals.sessions],
       ["Sesi selesai", data.totals.done],
       ["Sesi dibatalkan/ditolak", data.totals.cancelled],
       ["Konseling individu selesai", data.individual.done],
@@ -459,7 +459,7 @@ export async function buildCounselingReportPdf(data, { role, signer, now = new D
     } else {
       layout.table(
         [
-          { header: "ID Booking", width: 1.2 },
+          { header: "ID Permintaan", width: 1.2 },
           { header: "Tanggal", width: 1.6 },
           { header: "Jenis", width: 1.2 },
           { header: "Konselor", width: 2 },

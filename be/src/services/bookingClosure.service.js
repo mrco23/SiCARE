@@ -157,7 +157,7 @@ export async function cancelActiveBookingsForProfile({
     const { error: notifyError } = await supa.from("notifications").insert({
       recipient_user_id: otherParty,
       type: "booking.cancelled",
-      title: "Booking konseling dibatalkan",
+      title: "Sesi konseling dibatalkan",
       body: reason,
       entity_type: "booking",
       entity_id: booking.id,

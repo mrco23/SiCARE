@@ -3042,3 +3042,279 @@ Menyusun Architectural Decision Record (ADR) dan dokumen evaluasi mendalam (*Spi
   - Browser lokal (Beranda di dalam `KonselorLayout` asli, auth dan data tiruan dengan nama kelompok, perwakilan, dan ruangan yang panjang): sebelum 464px > 451px; sesudah `scrollWidth` 451 = viewport, dan 360 = viewport di 360px.
   - `fe: tsc -b`, `eslint`, `npm run build` **PASS**.
   - Belum dicek di perangkat nyata.
+
+## 2026-11-28 — Permintaan Klien langkah 1: layanan berdampingan dan stepper rata
+
+- **Permintaan pengguna:** terapkan prototype `docs/prototypes/permintaan-klien-layanan-mobile.html`.
+- **`Stepper` (`BookingFormControls.tsx`):**
+  - diubah menjadi kolom sama lebar (`grid`, `repeat(n, minmax(0,1fr))`); nomor di tengah kolom dan label tepat di bawahnya;
+  - garis penghubung ditarik dari tengah nomor ke tengah nomor berikutnya;
+  - langkah aktif diberi `ring` tipis;
+  - tetap bisa diklik untuk langkah yang sudah dicapai.
+  - Penyebab sebelumnya: langkah 1–2 `flex-1` (ikut menampung garis) sedangkan langkah 3 `flex-none`, sehingga label 1–2 bergeser sekitar 59px dari nomornya.
+- **`LayananCard`:**
+  - prop baru `shortTitle`; kartu bisa dipilih seperti tombol radio (`role="radio"`);
+  - di ponsel: ilustrasi kecil, label "Konseling" plus judul ringkas, deskripsi maksimal 3 baris, chip "60 menit", penanda centang di pojok kanan atas, dan latar hijau tipis saat dipilih;
+  - mulai `sm` tampilannya seperti sebelumnya;
+  - ilustrasi `h-14 sm:h-24`.
+- **`KlienPesananPage` langkah 1:** kartu `grid-cols-2` (juga di ponsel) dengan `role="radiogroup"`; tombol Lanjut `w-full sm:w-auto`.
+- **`BookingPageSkeleton`:** stepper dan kartu layanan disesuaikan agar tidak meloncat saat data selesai dimuat.
+- **Pemeriksaan:**
+  - `fe: tsc -b`, `eslint src`, `npm run build` **PASS**.
+  - Browser lokal (halaman dirender dengan auth dan data tiruan):
+    - 375px: label tepat di bawah nomor (selisih 0px untuk ketiga langkah); dua kartu 166×247 berdampingan; memilih Kelompok menandainya terpilih dan menampilkan catatan kelompok; tombol Lanjut aktif dan terlihat (bawah 684px dari tinggi 812px); tanpa scroll horizontal.
+    - 1280px: judul lengkap "Konseling Individu/Kelompok" tampil, dan stepper rata tengah.
+  - Belum dicek dengan login klien asli.
+- **Belum diubah:** teks kotak "Privasi Terjaga" masih menyebut formulir awal belum tersimpan di server; perlu kalimat pengganti.
+
+
+## 2026-11-28 — Satu env `APP_ENV` menggantikan `WEEKDAY_ONLY`
+
+- **Permintaan:** hapus logika `WEEKDAY_ONLY`; satukan ke satu env bernilai `development`/`production`. Di development, FE dan BE boleh membuat jadwal/konseling 24 jam dan di luar hari kerja.
+- **Backend:**
+  - `isWeekdayOnlyEnforced()` diganti `isDevelopmentAppEnv()` di `be/src/validators/counselor.validator.js`; hanya `APP_ENV=development` yang melonggarkan, `NODE_ENV` tidak lagi berpengaruh pada aturan jadwal (sengaja dipisah agar kontrol keamanan berbasis `NODE_ENV` tidak ikut longgar).
+  - `be/src/config/env.js`: `APP_ENV` enum `development|production`, default `production`; nilai lain membuat server gagal start.
+  - Backend tetap tidak membatasi jam; hanya hari (WITA) di production.
+- **Frontend:**
+  - `fe/src/lib/operationalRules.ts`: `VITE_APP_ENV` (default `production`), `SERVICE_START_MINUTES`/`SERVICE_END_MINUTES` (08.00–16.00 atau 00.00–24.00).
+  - `scheduleUtils.ts` `START`/`END` mengikuti env; `KonselorJadwalPage.tsx` label jam grid, pesan validasi, dan teks rentang jam dihitung dari konstanta.
+- **Env:** `fe/.env.example` (`VITE_APP_ENV=production`), `be/.env.example` (`APP_ENV=production`). `.env` lokal (gitignored) diganti dari `WEEKDAY_ONLY=false` menjadi `APP_ENV=development` / `VITE_APP_ENV=development`.
+- **Tes:** `be/test/availabilityWeekday.test.js` ditulis ulang untuk `APP_ENV` (7 tes, termasuk slot 22.00 WITA di development dan default production saat kosong).
+- **Verifikasi:**
+  - Backend `npm test`: 378/379 PASS; satu FAIL `heroMotivations.test.js` adalah baseline lama.
+  - Frontend `tsc -b`, eslint file terkait, `npm run build`: PASS.
+  - Browser dev (`VITE_APP_ENV=development`): rentang 00.00–24.00, jam mulai terakhir 23.00, Sabtu terbuka, 7 hari layanan.
+- **Risiko:** `vite build` membaca `fe/.env`, jadi build lokal dengan `.env` saat ini ikut mode development; environment deploy harus mengisi `VITE_APP_ENV=production` (atau kosong) dan `APP_ENV=production`. Database Supabase dipakai bersama, sehingga slot uji akhir pekan/malam ikut tampil di production.
+
+
+## 2026-11-28 — Hapus `counselor_profiles.is_public`; visibilitas konselor mengikuti `account_status`
+
+- **Laporan pengguna:** klien tidak menemukan jadwal yang sudah dibuat konselor.
+- **Penyebab (cek baca-saja di Supabase production):** kedua konselor aktif bernilai `is_public = false`. Daftar `/public/counselors` sudah memakai `account_status`, tetapi `sicare_public_availability` (serta `sicare_create_booking`, `sicare_reschedule_booking`, `is_public_counselor()` untuk RLS) masih mensyaratkan `is_public = true`, sehingga konselor terlihat tanpa jadwal. Mengaktifkan kembali akun konselor sengaja tidak memulihkan `is_public`, dan endpoint publikasi admin tidak dipakai UI mana pun.
+- **Keputusan pengguna:** hapus `is_public`; aktif/tidaknya konselor cukup dari `profiles.account_status` seperti akun lain.
+- **Migrasi baru `supabase/migrations/20261128120000_sicare_drop_counselor_is_public.sql`:** `is_public_counselor`, `sicare_public_availability`, `sicare_create_booking`, `sicare_reschedule_booking` disalin dari definisi live (`pg_get_functiondef`) dikurangi baris `cp.is_public = true`; lalu `drop column is_public`. Policy `counselor_profiles_select_public` dan `availability_slots_select_public` memanggil `is_public_counselor()` jadi ikut menyesuaikan. **Belum diterapkan ke remote.**
+- **Backend:** `accounts.service.js` tidak lagi menulis `is_public` (create, update, deactivate); `setCounselorPublication` + route `PATCH /admin/counselors/:counselorId/publication` + controller dihapus; `audit.js` hapus aksi `admin.counselor.publication` dan key `is_public`; `profile.service.js` select tanpa `is_public`; `database.types.ts`.
+- **Frontend:** `fe/src/types/api.ts` hapus `is_public`.
+- **Tes:** `finalIntegration`, `ownershipGuards` (definisi reschedule terbaru kini di migrasi baru) disesuaikan; tes baru di `readinessFixes.test.js`.
+- **Permintaan lain — hapus `phone` di tabel auth:** tidak dikerjakan. `auth.users` dikelola Supabase Auth; menghapus kolomnya akan merusak layanan Auth. Kolom itu kosong untuk 20/20 user dan kode SiCARE tidak pernah menulisnya (nomor WA disimpan di `profiles.phone_e164`).
+- **Verifikasi:** backend `npm test` 379/380 PASS (FAIL baseline `heroMotivations.test.js`); eslint backend: tidak ada error baru (12 error/6 warning baseline di file lain); frontend `tsc -b` dan `npm run build` PASS. Migrasi belum dijalankan terhadap database mana pun.
+- **Urutan deploy:** jalankan migrasi bersamaan/lebih dulu dari backend baru. Backend lama menulis `is_public` dan akan gagal saat membuat/mengubah/menonaktifkan akun konselor setelah kolom hilang. Setelah migrasi, kedua konselor aktif langsung tampil beserta jadwalnya.
+
+- **Lanjutan 2026-11-28 — migrasi diterapkan:** pengguna menjalankan `npx supabase db push --remote` (perintah dari agen diblokir pemeriksa izin). Verifikasi baca-saja: versi `20261128120000` tercatat di `schema_migrations`, kolom `is_public` tidak ada, 0 fungsi masih memakai `cp.is_public`, 2 konselor aktif memenuhi syarat publik. API lokal `GET /api/v1/public/availability` (backend baru, database production) mengembalikan 3 slot (30 Nov 09.00, 2 Des 11.00, 4 Des 14.00 WITA); 2 slot lain dari 5 slot mendatang bertabrakan dengan booking aktif. Backend production belum di-deploy ulang.
+
+## 2026-11-28 — Seed Dummy 20 sesi + 2 jadwal; snippet sesi mulai 2 menit lagi
+
+- **Permintaan pengguna:** (1) bersihkan data tanpa akun; (2.1) 20 sesi lewat di periode aktif: individu 2 selesai belum feedback, 1 selesai belum feedback milik 24013037, 3 dibatalkan, 4 selesai + feedback; kelompok 5 selesai + feedback, 3 dibatalkan, 2 selesai belum feedback; (2.2) 2 sesi terjadwal beberapa hari lagi (hari berbeda) Giovana dengan 24013037; (3) 1 sesi yang mulai 2 menit lagi saat query dijalankan, Giovana dengan 24013037.
+- **Reset:** `reset-transactional-data.sql` tidak berubah (masih sesuai skema terbaru).
+- **Seed (`seed-dummy-current-period.sql`) ditulis ulang:** semua sesi milik Giovana; klien uji kini 24013037; 20 sesi lewat tersebar merata dari awal periode sampai kemarin (hari kerja, jenis diselang-seling); pembatalan 4 oleh konselor dan 2 oleh klien dengan alasan berbeda, tanpa consent; J1 (+2 hari kerja, consent lengkap) dan J2 (2 hari kerja setelah J1, consent pending). Cek konselor publik kini lewat `public.is_public_counselor()` karena `counselor_profiles.is_public` dihapus (`20261128120000`).
+- **Snippet baru `seed-session-starting-soon.sql`:** sesi `scheduled` mulai 2 menit setelah dijalankan (60 menit), consent lengkap secara default (`c_consent_signed`), notifikasi booking, tanpa WhatsApp; tidak mensyaratkan bookings kosong; menolak bila bentrok.
+- **Catatan:** 24013037 memiliki 3 booking aktif setelah seed + snippet (batas aplikasi 2).
+- **Pemeriksaan:** **NOT RUN** di database (tidak ada Postgres lokal); keseimbangan blok/kurung dan jumlah skenario per jenis diperiksa.
+
+## 2026-11-28 — Folder `be/test/` dirapikan per domain
+
+- **Permintaan:** rapikan isi `be/test/` ke subfolder per fitur.
+- **Perubahan:** 43 file `*.test.js` dipindah (isi tidak berubah selain path relatif) ke `auth/` (3), `admin/` (4), `booking/` (4), `counseling/` (2), `counselor/` (5), `consent/` (8), `whatsapp/` (10), `notification/` (1), `reporting/` (1), `platform/` (5). Setiap string path relatif `../` di file yang dipindah ditambah satu tingkat (`../src` → `../../src`, `../../supabase` → `../../../supabase`, `../../fe` → `../../../fe`). Tidak ada file tes yang saling import.
+- **Tidak perlu diubah:** `package.json` (`node --test` mencari rekursif) dan `be/eslint.config.js` (`test/**/*.js`). Dokumen audit/sesi lama yang menyebut `be/test/<nama>.test.js` dibiarkan sebagai catatan historis. `be/README.md` ditambah bagian Tests berisi peta folder.
+- **Verifikasi:** `npm test` menemukan 380 tes (sama dengan sebelum dipindah): 379 PASS, 1 FAIL baseline `heroMotivations.test.js` (sekarang `test/admin/heroMotivations.test.js`).
+- **Revisi (2026-11-28):** atas permintaan pengguna, `seed-session-starting-soon.sql` tidak lagi mengisi consent otomatis: default `c_consent_signed = false` (consent dibuat `pending`, ditandatangani klien di aplikasi).
+
+## 2026-11-28 — Ajukan jadwal baru (klien) dan Minta Jadwal Ulang (konselor)
+
+- **Permintaan pengguna:** klien yang permintaannya dibatalkan/ditolak harus bisa mendapat jadwal baru tanpa mengisi form awal lagi, tanpa merombak UI; konselor dapat meminta jadwal ulang dari Aktivitas. Prototype: `docs/prototypes/jadwal-ulang-klien.html`.
+- **Backend:** `POST /bookings/:id/rebook` (client) — validator `rebookBookingSchema`, `bookingService.rebookBooking` (`rebookIneligibleReason`, `rebookParticipants`), repository `findRebookSource` dan `findRebookedMap`; memakai `sicare_create_booking` lalu menyalin `booking_intakes`; audit `booking.rebook` dengan `source_booking_id` (ditambahkan ke daftar aman `lib/audit.js`). `GET /bookings` klien menyertakan `rebooked_booking_id`. Tanpa migrasi.
+- **Frontend klien (`KlienAktivitasPage`):** bagian "Perlu jadwal baru" untuk booking dibatalkan/ditolak 14 hari terakhir yang belum diajukan ulang; kartu sesi terlewat dan permintaan kedaluwarsa kini memakai tombol "Ajukan jadwal baru" (tautan "Pesan jadwal baru" tetap dipakai bila tidak memenuhi syarat). Layar "Pilih jadwal pengganti" dipakai ulang dengan mode `rebook` (judul, kotak "Tidak perlu isi form lagi", tautan "Isi permintaan baru", tombol "Kirim permintaan"). API helper `rebookBooking`, tipe `BookingRebookDto`.
+- **Frontend konselor (`KonselorAktivitasPage`):** sesi terjadwal mendapat "Jadwal Ulang" (kartu desktop) dan "Minta Jadwal Ulang" (menu ⋯ mobile) yang membuka `BookingDecisionModal` aksi `reschedule` (transisi `reschedule_requested` yang sudah ada).
+- **Pemeriksaan:** `be: npm test` **387/388** (gagal: `heroMotivations`, baseline), 8 tes baru `test/booking/bookingRebook.test.js` PASS; `be: check` **PASS**; `be: typecheck` **FAIL baseline** (`education.service.js`, `accounts.service.js`: tipe database belum diregenerasi; tidak terkait); `fe: tsc`, `lint`, `build` **PASS**. Uji browser **NOT RUN** (butuh login klien/konselor). Endpoint belum diuji terhadap database.
+- **Keputusan/risiko:** jawaban form awal dipakai ulang tanpa konfirmasi klien (keputusan pengguna lewat prototype; perlu konfirmasi pemilik SOP). Penanda "sudah diajukan ulang" bergantung pada `audit_events`; bila penulisan audit gagal, kartu dapat muncul lagi (pengajuan baru tetap dibatasi aturan bentrok dan 2 booking aktif). Consent ditandatangani ulang untuk booking baru.
+
+## 2026-11-28 — Jadwal ulang sebagai aksi utama konselor (tanpa migrasi)
+
+- **Permintaan pengguna:** menerapkan prototype `docs/prototypes/jadwal-ulang-utama.html` tanpa migrasi: "Urungkan" diganti "Jadwal Ulang"; pembatalan menjadi "Batalkan tanpa jadwal ulang" (kasus khusus); alasan jadwal ulang diketik sendiri konselor; klien melihat info "Belum ada jadwal baru, silakan kembali lagi nanti" bila konselor belum membuka slot.
+- **Konselor (`KonselorAktivitasPage`):** kartu desktop dan mobile serta Detail Sesi menampilkan "Jadwal Ulang" sebagai aksi utama bersama Mulai Sesi; "Batalkan tanpa jadwal ulang" pindah ke Detail Sesi (tautan merah) dan menu ⋯ mobile (dengan keterangan kapan dipakai); dialog pembatalan sesi terjadwal diberi judul baru dan peringatan bahwa klien tidak ditawari jadwal pengganti. `KonselorJadwalPage`: tombol dan dialog "Urungkan Sesi" diganti label/teks yang sama dan mengarahkan ke Jadwal Ulang di Aktivitas.
+- **`BookingDecisionModal` aksi `reschedule`:** pilihan alasan siap pakai diganti kolom teks bebas (min 10, maks 1000 karakter) dengan penjelasan alur; aksi tolak tidak berubah. Berlaku juga di halaman Permintaan.
+- **Label tanpa status baru (`lib/sessionStatus.ts`):** `RESCHEDULE_PENDING_LABEL` ("Menunggu jadwal pengganti") untuk `reschedule_requested` di Permintaan, Riwayat/Aktivitas Klien, Log Aktivitas Admin, Pemantauan Konseling, dan dashboard; `expiredBookingLabel()` menampilkan "Dibatalkan · jadwal pengganti tidak dipilih" untuk `expired` + `reschedule_not_selected` di Permintaan dan Riwayat Klien. Pemantauan Konseling admin/laporan tetap "Kedaluwarsa" karena API admin belum memilih `expired_reason`.
+- **Klien (`KlienAktivitasPage`):** kartu jadwal ulang menampilkan label dan alasan konselor, catatan "Belum ada jadwal baru dari konselor. Silakan kembali lagi nanti." bila konselor tidak punya slot kosong; layar pilih jadwal (juga mode "Ajukan jadwal baru") menampilkan keadaan kosong "Belum ada jadwal baru" dengan sisa tenggat.
+- **Tidak berubah:** tenggat pilih jadwal tetap sampai jam sesi semula (tenggat 7 hari butuh migrasi `sicare_mark_expired_bookings`, belum dikerjakan); backend tidak berubah.
+- **Pemeriksaan:** `fe: tsc`, `lint`, `build` **PASS**. Uji browser **NOT RUN** (butuh login konselor/klien).
+
+## 2026-11-28 — Beranda Klien lebih informatif (Saran 2, minim perubahan)
+
+- **Permintaan:** perbaiki sisi informatif beranda klien, terutama setelah ada alur jadwal ulang, tanpa merombak tata letak yang sudah di-ACC. Prototipe kedua saran: `docs/prototypes/beranda-klien-informatif.html`; pengguna memilih Saran 2.
+- **Perubahan (`fe/src/pages/client/KlienBerandaPage.tsx`, hanya frontend, data dari request yang sudah ada):**
+  - Satu baris pemberitahuan di bawah hero: jadwal ulang dari konselor (batas = jadwal semula dimulai) diprioritaskan; selain itu sesi hari ini/besok. Banner "Besok" lama di bawah kartu dihapus karena digantikan baris ini.
+  - Kartu Jadwal berikutnya: label hitung mundur (Hari ini/Besok/N hari lagi, hari kalender WITA), jam sebagai rentang mulai–selesai, satu baris info kapan informed consent dibuka (15 menit sebelum) dan batas pembatalan (2 jam sebelum) mengikuti konstanta backend.
+  - Kartu Status Booking Terakhir: status `reschedule_requested` kini berlabel "Perlu Pilih Jadwal Baru" (sebelumnya keliru "Menunggu Konfirmasi"), menampilkan alasan konselor, jadwal semula dicoret, dan tombol "Pilih jadwal baru" ke Aktivitas Saya; progres 4 langkah (Diajukan → Konfirmasi → Sesi → Selesai) untuk status menunggu/jadwal ulang/terjadwal/selesai; "Tanggal diminta" diganti "Jadwal" dengan hari, tanggal, dan jam.
+  - Akses Cepat: badge jumlah booking berjalan (menunggu konfirmasi, terkonfirmasi, jadwal ulang yang belum berakhir) di Aktivitas Saya.
+  - Format jam di halaman ini memakai titik (10.00) seperti halaman permintaan.
+- **Verifikasi:** `tsc -b`, eslint file terkait, `npm run build` PASS. Browser lokal dengan data tiruan (fetch dan sesi Supabase di-mock): kondisi jadwal ulang, sesi besok + permintaan kelompok menunggu, dan tanpa booking tampil sesuai; 375px tanpa scroll horizontal. Belum dicek dengan login klien asli.
+- **Catatan:** tombol "Pilih jadwal baru" membuka Aktivitas Saya (belum ada deep link langsung ke layar pilih jadwal ulang).
+
+## 2026-11-28 — Halaman Konselor klien: kartu ringkas + panel profil (Saran 1, tanpa filter baru)
+
+- **Permintaan pengguna:** UI halaman Konselor (klien) dan kartu konselor kurang informatif dan terlalu panjang. Prototipe dua saran: `docs/prototypes/direktori-konselor-klien.html`; pengguna memilih Saran 1 "tapi jangan dengan UI filter baru".
+- **Perubahan (hanya frontend, data dari `GET /public/counselors` dan `/public/availability` yang sudah ada):**
+  - `types/clientCounselor.ts`: `ClientDirectoryCounselor` kini memuat `headline`, `bio`, `experience: string | null` (0 tahun/kosong → null), dan `upcomingSlots` (slot bertanggal WITA, urut terdekat) menggantikan `about` dan `schedule` per nama hari.
+  - `KlienKonselorPage.tsx`: pemetaan slot bertanggal (label "Sen, 30 Nov", "09.00–10.00", zona Asia/Makassar, hari Sabtu/Minggu tetap mengikuti `serviceDayName`); konselor yang punya jadwal ditampilkan lebih dulu (urutan asli dipertahankan di tiap kelompok); state panel profil.
+  - `CounselorCard.tsx` ditulis ulang: avatar, nama, bidang (menggantikan lencana "Profil Konselor"), lencana ketersediaan, pengalaman dan pendidikan terakhir satu baris, 3 topik + "+N topik", kotak "Jadwal terdekat" (3 slot bertanggal, "Lihat N jadwal lainnya"), tombol "Lihat profil" dan "Buat janji" (nonaktif "Belum ada jadwal" bila tidak ada slot). Tautan tetap ke `/klien/permintaan` dengan `counselorProfileId`.
+  - `CounselorProfilePanel.tsx` (baru): panel samping di desktop, bottom sheet di ponsel; isi Tentang (bila bio berbeda dari subjudul), Latar belakang (pengalaman + pendidikan), semua topik, jadwal terdekat per tanggal (maks. 12 slot). Escape/klik latar/tombol tutup menutup panel; fokus pindah ke tombol tutup dan kembali ke pemicu; scroll halaman dikunci saat terbuka.
+  - `index.css`: animasi masuk `counselor-panel-enter` (transform saja, menghormati `prefers-reduced-motion`).
+  - Pencarian tetap sama; filter topik dan "hanya yang punya jadwal" dari prototipe sengaja tidak diterapkan.
+- **Pemeriksaan:** `fe: tsc -b`, `npm run lint`, `npm run build` **PASS**. Uji browser memakai halaman uji sementara (komponen asli + data contoh, sudah dihapus): desktop 2 kolom dan ponsel 375px tanpa scroll horizontal, panel profil buka/tutup (tombol, Escape, klik latar), fokus kembali ke pemicu. Halaman asli dengan login klien **NOT RUN** (backend lokal terhubung ke database produksi).
+- **Catatan:** chip jadwal di kartu bersifat informasi (belum memilih slot langsung di halaman pemesanan; butuh dukungan state baru di `KlienPesananPage`).
+- **Lanjutan 2026-11-28 — tautan langsung ke pilih jadwal pengganti:** `RESCHEDULE_QUERY_KEY = "jadwal-ulang"` di `fe/src/constants/counseling.ts`. Baris pemberitahuan dan tombol "Pilih jadwal baru" di Beranda kini menuju `/klien/aktivitas?jadwal-ulang=<booking id>`. `KlienAktivitasPage.tsx` membaca parameter sekali saat dibuka; setelah data dimuat, layar pilih jadwal pengganti langsung terbuka bila booking itu `reschedule_requested` dan jadwal semulanya belum lewat (`canReschedule`), selain itu daftar aktivitas tampil seperti biasa. Parameter dihapus (replace) saat klien kembali ke daftar atau setelah jadwal pengganti berhasil dikirim. Route tidak berubah. Verifikasi: `tsc -b`, eslint, `npm run build` PASS; browser lokal dengan data tiruan: klik dari Beranda membuka layar pilih jadwal pengganti dengan alasan konselor, "Kembali ke aktivitas" menghapus parameter, booking terkonfirmasi/ID tak dikenal/tanpa parameter tetap ke daftar aktivitas.
+
+## 2026-11-28 — Filter Riwayat klien digabung ke modal (Opsi A)
+
+- **Permintaan pengguna:** gabungkan filter Individu/Kelompok dan status di halaman Riwayat menjadi satu UI; klik filter memunculkan modal. Prototipe: `docs/prototypes/riwayat-filter-modal.html`; pengguna memilih Opsi A (periode akademik tetap di bar).
+- **Perubahan (hanya frontend):**
+  - `components/client/history/HistoryFilterModal.tsx` (baru): modal generik jenis layanan (kartu radio) + status (radio dengan jumlah hasil). Draf lokal, berlaku setelah "Terapkan · N hasil"; "Atur ulang" kembali ke Individu + Semua. Dialog di tengah (≥640px), bottom sheet di ponsel; Escape/klik latar/tombol tutup; fokus ke tombol tutup lalu kembali ke pemicu; scroll halaman dikunci.
+  - `KlienRiwayatPage.tsx`: state `filter` ({service, status}) menggantikan `serviceType`/`statusFilter`; tombol **Filter** (ikon, label tersembunyi di ponsel, lencana jumlah filter non-bawaan) di samping pencarian; chip filter aktif (jenis layanan, status dengan tombol hapus, "Atur ulang"). Pencarian dan periode dihitung lebih dulu (`baseItems`) sehingga jumlah di modal mengikuti keduanya. Logika `statusGroup` dan pilihan status tidak berubah; jenis layanan tetap tanpa "Semua".
+  - `index.css`: animasi `sheet-modal-enter` memakai properti `translate`/`scale` terpisah agar tidak menimpa transform pemusatan.
+- **Pemeriksaan:** `fe: tsc -b`, `npm run lint`, `npm run build` **PASS**. Uji browser memakai halaman uji sementara (halaman Riwayat asli, sesi Supabase dan `fetch` di-mock, sudah dihapus): buka modal, pilih Terlewat/Kedaluwarsa → 1 hasil, chip tampil dan bisa dihapus, Escape menutup, fokus kembali ke tombol Filter; ponsel 375px tanpa scroll horizontal (label "Terlewat/Kedaluwarsa" dibuat bisa turun baris setelah "/"). Dengan login klien asli **NOT RUN**.
+
+## 2026-11-28 — Halaman Panduan: kartu tiket Alur Sistem + section PWA
+
+- **Permintaan:** perbarui kartu langkah Alur Sistem (layout, judul, teks tetap) dan tambahkan penjelasan singkat PWA di antara Alur Sistem dan FAQ. Prototipe: `docs/prototypes/panduan-alur-pwa.html`.
+- **Alur Sistem (`components/public/guide/GuideSections.tsx`, `features/public/constants/guideContent.tsx`):** hanya isi kartu di `StepItem` yang berubah menjadi gaya tiket (kepala hijau bergradasi bertuliskan "Langkah 0X", ikon lucide menumpang di batas kepala, bagian bawah bergaya sobekan tiket berisi label singkat). Kartu sisi kiri dicerminkan di desktop. Garis tengah, node, konektor, angka bayangan, posisi zigzag, animasi, judul, dan teks langkah tidak berubah. `GuideStep` ditambah `icon` dan `tag`; label diringkas dari teks langkah ("Tanpa perlu masuk", "Akun kampus", "Individu · Kelompok", "Informed consent digital", "Anonim & aman").
+- **PWA (`components/public/guide/PwaInstallSection.tsx` baru, dipasang di `PanduanPage.tsx`):** ilustrasi laptop + ponsel (ikon SiCARE asli), tiga manfaat (ikon di layar utama, layar penuh, pembaruan otomatis), tab langkah pemasangan Android/iPhone-iPad/Laptop-PC yang otomatis memilih sesuai perangkat, dan catatan tetap butuh internet. Sengaja tidak menjanjikan offline/notifikasi push. Jarak atas FAQ dikurangi (`pt-32 md:pt-40` → `pt-20 md:pt-24`) karena gelombang Alur kini diikuti section PWA.
+- **Perbaikan PWA iOS (`fe/index.html`, `fe/public/apple-touch-icon.png` baru):** `apple-mobile-web-app-title` dari placeholder "AppKamu" menjadi "SiCARE"; `apple-touch-icon.png` 180×180 dibuat dari `icon-512x512.png` di atas latar putih (sebelumnya file yang dirujuk tidak ada).
+- **Verifikasi:** `tsc -b`, eslint file terkait, `npm run build` PASS (`dist/apple-touch-icon.png` ikut). Browser lokal `/panduan`: urutan section Alur → PWA → FAQ, kartu tiket dan label tampil, kartu kiri tercermin, animasi reveal berjalan, tab iPhone menampilkan langkah Safari, `/apple-touch-icon.png` 200 image/png, meta title "SiCARE"; 1366px dan 375px tanpa scroll horizontal. Belum diuji pemasangan nyata di perangkat Android/iOS.
+- **Catatan:** teks langkah 01 masih menyebut "periode aktif" (dibiarkan sesuai permintaan, padahal periode akademik tidak lagi tampil di halaman publik).
+- **Lanjutan 2026-11-28 — PWA tanpa Laptop/PC:** atas permintaan pengguna, opsi Laptop/PC dihapus dari `PwaInstallSection.tsx` (tab, langkah, teks pengantar kini "ponsel Android maupun iPhone/iPad", dan ilustrasi laptop). Tab awal: iPhone/iPad untuk perangkat Apple, selain itu Android. Ilustrasi kini satu ponsel portrait di tengah dengan label "Tanpa Play Store / App Store" di bawahnya. Verifikasi: `tsc -b`, eslint, `npm run build` PASS; browser `/panduan` 1366px dan 375px: hanya tab Android dan iPhone/iPad, tidak ada teks laptop/PC, tanpa scroll horizontal.
+
+## 2026-11-28 — Jadwal Konselor: satu kalender bulan di desktop; titik jam di angka ketiga
+
+- **Permintaan pengguna:** halaman Jadwal memakai satu kalender saja (kalender bulan kecil menjadi kalender utama) dengan panel sesi untuk tanggal terpilih (default hari ini) dan titik hijau/biru di bawah tanggal; tampilan mobile tetap yang lama; input jam saat menambah jadwal menyisipkan titik otomatis di angka ketiga. Prototype: `docs/prototypes/jadwal-konselor-kalender-tunggal.html`.
+- **`KonselorJadwalPage` (layar `lg` ke atas):** kalender mingguan (grid jam, klik ruang kosong, geser kartu) dan kalender mini diganti dua kolom: kalender bulan utama (sel besar, tombol Hari ini, titik hijau = ada jadwal kosong, titik biru = ada sesi diminta/terkonfirmasi, hari ini bercincin, akhir pekan/tanggal lewat pudar, legenda) dan panel tanggal terpilih (label Hari ini/Sudah lewat/Libur, ringkasan "x kosong · y sesi", tombol "Tambah jadwal", kartu hijau dengan "Ubah / Hapus" ke modal yang sama, kartu biru dengan status Diminta/Terkonfirmasi/Menunggu jadwal pengganti, tombol "Buka di Permintaan/Aktivitas", tautan "Batalkan tanpa jadwal ulang"). State dan efek drag-and-drop, `weekDays`, `hours`, `quarterLines`, serta impor yang tidak terpakai dihapus. Tampilan layar kecil tidak berubah. Deskripsi halaman menjadi "Atur jam ketersediaan konseling Anda".
+- **`formatTimeInput`:** titik disisipkan saat angka ketiga diketik ("09" → "093" → "09.3" → "09.30"); sebelumnya titik muncul langsung setelah dua angka. Parameter `previous` dihapus. Berlaku juga di layar kecil (modal yang sama).
+- **Dampak:** memindahkan jadwal dengan menggeser kartu di desktop tidak ada lagi; gunakan "Ubah / Hapus".
+- **Pemeriksaan:** `fe: tsc`, `lint`, `build` **PASS**; simulasi ketik `formatTimeInput` sesuai. Uji browser halaman asli **NOT RUN** (butuh login konselor).
+- **Revisi (2026-11-28):** tombol "Tambah Jadwal" di header halaman Jadwal (samping muat ulang, desktop) dihapus; menambah jadwal lewat tombol di panel tanggal terpilih (desktop) atau daftar hari (mobile). `fe: tsc`, `eslint` **PASS**.
+
+## 2026-11-28 — Kunci Riwayat Konseling hanya menutupi halaman
+
+- **Permintaan pengguna:** modal kata sandi Riwayat Konseling (konselor) jangan menutupi navbar dan sidebar; cukup mengunci halaman itu saja.
+- **Perubahan `KonselorRiwayatPage`:** overlay kunci tidak lagi `fixed inset-0 z-50`, melainkan menutupi area isi saja: di bawah navbar (`top-[72px]`), di kanan sidebar desktop (`lg:left-[248px]`), di atas bottom nav mobile (`bottom-[calc(4rem+env(safe-area-inset-bottom))]`, `lg:bottom-0`), `z-10` di bawah navbar (z-30), sidebar (z-40), dan bottom nav (z-20). Data riwayat tetap baru dimuat setelah akses diberikan, jadi tidak ada isi sensitif di balik overlay.
+- **Pemeriksaan:** `fe: tsc`, `eslint`, `build` **PASS**. Uji browser **NOT RUN** (butuh login konselor).
+
+## 2026-11-28 — Layar putih saat pindah halaman setelah deploy baru
+
+- **Laporan pengguna:** setelah membuka web lagi lalu pindah halaman, kadang muncul layar putih; refresh memperbaikinya.
+- **Penyebab (direproduksi dengan `vite preview` atas hasil build):** halaman dimuat per file (`lazy`) yang namanya berganti tiap build. Saat web dibuka lagi setelah deploy, service worker PWA menampilkan versi lama lalu memasang versi baru (`skipWaiting` + `clientsClaim` + `cleanupOutdatedCaches`) yang menghapus cache lama. Tampilan versi lama lalu meminta file halaman lama yang sudah tidak ada; rewrite Vercel `/(.*)` membalasnya dengan `index.html` sehingga import gagal (`Failed to fetch dynamically imported module`). Tanpa error boundary, React mengosongkan seluruh tampilan.
+- **Perbaikan:**
+  - `fe/src/lib/lazyPage.ts` (baru): pengganti `lazy` untuk 34 halaman di `app/router.tsx`; bila file halaman gagal dimuat, halaman dimuat ulang sekali agar mengambil `index.html` terbaru. Penanda waktu di sessionStorage (`sicare:chunk-reload-at`, 15 detik, bukan data sensitif) mencegah loop reload.
+  - `fe/src/components/shared/PageErrorBoundary.tsx` (baru): membungkus setiap halaman di `page()`; bila tetap gagal, tampil "Halaman belum dapat ditampilkan" dengan tombol Muat ulang, navbar/footer tetap ada. Detail error tidak dicatat.
+  - `fe/vercel.json`: rewrite SPA mengecualikan `/assets/` agar file aset yang hilang dibalas 404, bukan `index.html` 200 yang bisa tersimpan sebagai file JS.
+  - `.claude/launch.json`: konfigurasi `fe-dist` (`vite preview` port 4173) untuk menguji hasil build.
+- **Verifikasi:** `tsc -b`, eslint, `npm run build` PASS. Sebelum perbaikan: menghapus file halaman Panduan + membersihkan cache service worker lalu klik menu Panduan → layar putih. Sesudah: reload otomatis sekali terjadi (`navigation.type = reload`), file tetap hilang → layar cadangan tampil tanpa loop; setelah file tersedia dan cache bersih → halaman Panduan terbuka normal. Perubahan `vercel.json` belum diuji di Vercel.
+
+## 2026-11-28 — Aktivitas Konselor: tombol dirampingkan & formulir klien lebih mudah dibaca (Saran 1)
+
+- **Permintaan:** halaman Aktivitas konselor terlalu banyak tombol dan formulir klien di Detail Sesi kurang enak dibaca; prototipe `docs/prototypes/aktivitas-konselor-ui.html`, pengguna memilih Saran 1 (minim perubahan).
+- **Kartu sesi desktop (`KonselorAktivitasPage.tsx`):** satu tombol utama sesuai status (Mulai / Selesaikan Sesi); Lihat detail, Status persetujuan, Minta jadwal ulang, dan Batalkan/Hentikan pindah ke menu ⋯ (`components/counselor/SessionActionMenu.tsx` baru, tutup dengan klik luar/Escape). Seluruh kartu bisa diklik/Enter untuk Detail Sesi; sesi selesai/batal menampilkan "Lihat detail". Ditambah chip persiapan (consent dari readiness yang sudah diambil, "Mulai dalam …", "Berjalan … menit") dan badge "Perlu perhatian segera" bila jawaban bunuh diri berisiko. Kartu ponsel tidak diubah.
+- **Detail Sesi:** ID Sesi/ID Booking dan "ID Klien" teknis diganti baris tanggal · jam · ruangan; empat kotak metadata dihapus. Header kini satu aksi utama + menu ⋯ (sebelumnya hingga 4 tombol). Checklist persiapan: Jadwal dikonfirmasi → Consent → Mulai/berlangsung.
+- **Formulir klien (`ClientIntakeView.tsx`, juga dipakai halaman Permintaan):** ringkasan sekilas (skrining risiko berlabel ringkas dengan pertanyaan lengkap di tooltip, warna sesuai jawaban; skala sebagai bar 1–5; topik) lalu jawaban uraian dengan teks 15px dan kelebihan/kekurangan berdampingan. Prop `collapsible` (dipakai di Detail Sesi): jawaban uraian bisa dilipat, keluhan terbuka lebih dulu, tombol buka/tutup semua. `constants/intakeOptions.ts`: `shortLabel` dan `INTAKE_SCALE_MAX = 5` (sesuai `booking.validator.js`; prototipe keliru menulis 1–10).
+- **Verifikasi:** `tsc -b`, eslint file terkait, `npm run build` PASS. Browser lokal dengan data tiruan: tiap kartu hanya punya tombol utama + ⋯; menu terjadwal berisi 4 aksi dan tidak ikut membuka detail; Detail Sesi tanpa ID teknis, checklist benar, skala 2/5 dan 4/5, keluhan terbuka; 375px tanpa scroll horizontal. Belum dicek dengan login konselor asli.
+
+## 2026-11-28 — Istilah "booking" diganti untuk pengguna; batas 2 permintaan aktif per klien dihapus
+
+- **Permintaan pengguna:** jangan gunakan kata "booking" pada informasi untuk end user (FE dan BE); pakai "permintaan konseling" (belum dikonfirmasi) atau "sesi konseling" (sudah dikonfirmasi/berjalan). Tidak ada batas jumlah permintaan/sesi aktif; yang penting jadwal tidak bertabrakan. Pengguna mengonfirmasi bahwa yang dihapus adalah batas 2 permintaan aktif per klien (batas untuk konselor memang tidak ada).
+- **Migrasi `20261128150000_sicare_remove_client_request_limit.sql` (belum diterapkan):** `sicare_create_booking` (disalin dari `20261128120000`) tanpa blok `BOOKING_CLIENT_LIMIT_REACHED`; pengecekan `BOOKING_SLOT_UNAVAILABLE` (slot/jadwal konselor) dan `BOOKING_CLIENT_OVERLAP` (jadwal klien) tetap. `sicare_transition_booking` (disalin dari `20261125120000`) hanya mengganti teks notifikasi jadwal ulang menjadi "…Pilih jadwal pengganti pada detail permintaan konseling."; revoke/grant ditulis ulang sama seperti sebelumnya.
+- **Backend:** `lib/domainRpc.js` (pesan error, pemetaan `BOOKING_CLIENT_LIMIT_REACHED` dihapus), controller/repository/service booking, consent, ketersediaan, laporan PDF ("ID Permintaan", "Total permintaan dan sesi konseling"), penutupan akun (notifikasi "Sesi konseling dibatalkan"), validator, worker WhatsApp (pesan alasan pembatalan), template WhatsApp ("🔖 Nomor Permintaan", "detail permintaan konseling"/"detail sesi konseling"). Kode error, nama tabel/endpoint/variabel, dan log server tidak diubah.
+- **Frontend:** teks di Beranda/Aktivitas/Pengaturan klien, Permintaan/Aktivitas/Jadwal/Pengaturan konselor, admin (Aktivitas, Konseling, Akun, dashboard), dashboard Kepala LMI, laporan dan cetak laporan, panduan publik, HomePage, CounselorPage, `BookingDecisionModal`.
+- **Tes:** `whatsappTemplates` (Nomor Permintaan), `groupConsentClosure` (pesan baru), `ownershipGuards` (definisi terbaru `sicare_transition_booking` kini di migrasi baru), `readinessFixes` (batas tidak lagi dipetakan + tes migrasi baru).
+- **Pemeriksaan:** `be: npm test` **388/389** (gagal: tes motivasi hero, baseline), `be: npm run check` **PASS**; `fe: tsc -b`, `lint`, `build` **PASS**. Pemindaian ulang string literal BE/FE: tidak ada kata "booking" yang tersisa di teks untuk pengguna (sisa: id HTML, nama teknis, log server). Uji browser **NOT RUN**.
+- **Belum diubah:** kode referensi `BKG-XXXX` di Riwayat klien (keputusan pengguna 2026-11-28: tetap `BKG-`); notifikasi in-app lama yang sudah tersimpan di database tetap berisi teks lama. Sebelum migrasi diterapkan, database live masih menolak permintaan ke-3 dengan `BOOKING_CLIENT_LIMIT_REACHED` dan backend akan menampilkannya sebagai pesan umum.
+- **Lanjutan 2026-11-28 — ikon menu ⋯ Aktivitas:** `SessionActionMenu` menerima `icon`; item diberi ikon (Lihat detail: Info, Status persetujuan: FileText, Minta jadwal ulang: CalendarClock, Batalkan/Hentikan: XCircle). Label "Batalkan tanpa jadwal ulang" menjadi "Batalkan sesi" di menu ⋯ desktop/Detail Sesi dan lembar aksi ponsel halaman Aktivitas; keterangan kapan boleh dipakai tetap. Halaman Jadwal konselor masih memakai label lama (tidak diminta). `tsc -b`, eslint, build PASS; browser data tiruan: menu sesi berlangsung (3 item) dan terjadwal (4 item) semuanya berikon.
+- **Lanjutan 2026-11-28 — label Jadwal konselor:** "Batalkan tanpa jadwal ulang" menjadi "Batalkan sesi" di tiga tempat `KonselorJadwalPage.tsx` (daftar slot ponsel, kartu grid desktop, modal slot), menyamakan dengan halaman Aktivitas. Tidak ada lagi teks lama di `fe/src`. `tsc -b`, eslint, build PASS.
+
+## 2026-11-28 — Riwayat klien menampilkan formulir yang diisi klien
+
+- **Permintaan pengguna:** "buat riwayat klien dapat melihat form yang telah diisi nya". Ini mengubah keputusan akses 2026-11-13 (sebelumnya jawaban intake hanya untuk konselor pemilik booking); keputusan baru dari pengguna selaku pemilik produk.
+- **Backend (`services/booking.service.js`):** `attachIntakeAnswersForCounselor` menerima opsi `includeOwnClient`; hanya `getBookingDetail` (`GET /bookings/:id`) yang memakainya. Klien menerima `intake_answers` hanya untuk booking dengan `client_id` = dirinya (repository sudah memfilter, helper memeriksa ulang). `GET /bookings` untuk klien, anggota kelompok lain, admin, dan Kepala LMI tetap tanpa intake. Tanpa migrasi dan tanpa endpoint baru.
+- **Frontend:** `components/client/history/SubmittedIntakeView.tsx` (baru): pertanyaan lengkap + jawaban klien (pertanyaan awal, skala, topik, uraian) dengan gaya netral, sengaja tidak memakai tampilan skrining konselor. `KlienRiwayatPage.tsx`: bagian lipat "Formulir yang kamu isi" di detail (tertutup secara bawaan); jawaban dimuat dari `sicareApi.booking(id)` saat detail dibuka, dengan status memuat, gagal + "Coba lagi", dan "Tidak ada formulir yang tersimpan" bila `null`.
+- **Tes:** `test/booking/bookingIntake.test.js` — klien mendapat intake miliknya hanya di detail, tidak di list, tidak untuk booking orang lain, admin tidak pernah.
+- **Pemeriksaan:** `be: npm test` **389/390** (gagal: tes motivasi hero, baseline), `be: check` **PASS**; `fe: tsc -b`, `lint`, `build` **PASS**. Uji browser memakai halaman uji sementara (halaman Riwayat asli, sesi dan `fetch` di-mock, sudah dihapus): desktop dan ponsel 375px tanpa scroll horizontal, form tampil, booking tanpa form menampilkan pesan kosong. Dengan login klien asli **NOT RUN**.
+- **Catatan SOP:** perlu dikonfirmasi ke pemilik SOP LMI bahwa klien boleh melihat ulang jawaban intake miliknya (termasuk pertanyaan skrining risiko).
+
+## 2026-11-28 — Modal "Batalkan sesi" konselor disatukan
+
+- **Permintaan:** halaman konselor lain yang dapat membatalkan sesi memakai modal batalkan sesi yang sama dengan halaman Aktivitas.
+- **Temuan:** hanya dua halaman konselor yang membatalkan sesi (`PATCH /sessions/:id/status` status `cancelled`): Aktivitas (modal transisi gabungan) dan Jadwal (modal sendiri dengan teks dan tampilan berbeda). Pembatalan oleh klien (`KlienAktivitasPage`) dan penolakan permintaan (`BookingDecisionModal`) adalah alur lain dan tidak diubah.
+- **Perubahan:**
+  - `fe/src/components/counselor/CancelSessionModal.tsx` (baru): modal dari Aktivitas (judul, subjudul klien · jadwal, penjelasan, catatan "tidak ditawari jadwal pengganti", alasan wajib ≥3 karakter yang dikirim ke klien, error di dalam modal, mode "Hentikan" untuk sesi berlangsung). Mengirim request sendiri; sukses diumumkan lewat `onCancelled` setelah server mengonfirmasi.
+  - `KonselorAktivitasPage.tsx`: pembatalan/penghentian dari menu ⋯ dan lembar aksi ponsel membuka `CancelSessionModal`; modal transisi kini hanya untuk Mulai/Selesaikan. Judul "Batalkan Tanpa Jadwal Ulang?" menjadi "Batalkan Sesi Konseling?".
+  - `KonselorJadwalPage.tsx`: modal pembatalan sendiri diganti `CancelSessionModal` (tiga titik masuk tetap sama); setelah sukses kalender dimuat ulang.
+- **Verifikasi:** `tsc -b`, eslint file terkait, `npm run build` PASS. Browser lokal dengan data tiruan: Aktivitas → ⋯ → Batalkan sesi membuka modal bersama; alasan kosong ditolak tanpa request; alasan diisi → `PATCH {status: "cancelled", reason}`, modal tertutup, toast sukses. Jadwal → tanggal sesi → Batalkan sesi membuka modal yang sama; kirim → PATCH terkirim, toast sukses, slot tidak lagi "Diminta". Belum dicek dengan login konselor asli.
+
+## 2026-11-28 — Beranda konselor: sapaan nama depan & lonceng notifikasi ponsel
+
+- **Sapaan (`KonselorBerandaPage.tsx`):** memakai nama depan saja (`counselorFirstName`): gelar belakang setelah koma dibuang, gelar depan berakhiran titik (mis. "Dr.") dilewati. Contoh "Giovanna Yudi, S.Psi., M.Psi., Psikolog" → "Halo ma'am, Giovanna".
+- **Lonceng notifikasi (`layouts/KonselorLayout.tsx`):** di bawah `lg`, lonceng dipindah dari `right-[174px]` (bisa menimpa logo SiCARE di layar sempit) ke tepat di samping foto profil (`right-[60px]`), ikon putih di atas dekorasi gunung. Desktop tetap di kiri dekorasi gunung dengan warna lama.
+- **Verifikasi:** `tsc -b`, eslint, `npm run build` PASS. Browser lokal (layout + beranda, data tiruan): 375px logo 16–125px, lonceng 279–315px, avatar 319–359px (tidak bertumpuk), lonceng putih dengan badge; 1366px lonceng tetap 174px dari kanan, warna slate; sapaan "Halo ma'am, Giovanna".
+
+## 2026-11-28 — Catatan sesi dikunci; consent dan form di Riwayat konselor; catatan di Riwayat klien
+
+- **Laporan pengguna:** (1) konselor tidak boleh mengubah catatan yang sudah dibuat (dikonfirmasi: aturan baru "kunci catatan"); (2) informed consent yang sudah ditandatangani klien kosong di Riwayat konselor; (3) jawaban form permintaan konseling (akun 24013037) tidak muncul di Riwayat konselor, dan Riwayat klien tidak menampilkan catatan untuk klien dan tindak lanjut.
+- **Penyebab:** (2) modal "Lihat informed consent" di `KonselorRiwayatPage` hanya menampilkan PDF template statis `/informed-consent.pdf`, bukan dokumen bertanda tangan. (3a) `GET /counselor/history` tidak pernah mengirim `intake_answers` padahal frontend membacanya. (3b) panel catatan di `KlienRiwayatPage` masih placeholder "Catatan belum tersedia" tanpa sumber data.
+- **Perbaikan backend:** `sessionReport.service.saveNotes` menolak bila baris `session_notes` sudah ada (`409 SESSION_NOTES_LOCKED`), memakai insert (duplikat bersamaan → 409). `historyCredential.controller.getHistory` membaca `booking_intakes` untuk booking milik konselor (fail-open) → `intake_answers`. `session.service.getSessionDetail` menambahkan `client_notes` (`client_note`, `follow_up`) untuk klien pemilik sesi `completed`; catatan konselor tidak pernah dipilih.
+- **Perbaikan frontend:** `KonselorRiwayatPage`: catatan baca-saja + keterangan terkunci bila sudah ada; sesi selesai tanpa catatan dapat diisi sekali (catatan konselor + untuk klien wajib, peringatan tidak dapat diubah). Modal consent diganti `components/consent/SignedConsentViewerModal.tsx` (baru): status tiap peserta dari `group-summary`, "Lihat dokumen" memuat PDF bertanda tangan lewat `GET /consents/:id/document` (tautan 5 menit) + "Buka di tab baru". `KlienRiwayatPage`: tab "Untuk klien"/"Tindak lanjut" memuat `client_notes` dari `sicareApi.session(id)` dengan status memuat/gagal/kosong. Tipe `SessionDetailDto.client_notes`.
+- **Tes:** `test/counselor/sessionNotesLock.test.js` (baru, 4 tes): kunci catatan, isi sekali + duplikat 409, `client_notes` tanpa catatan konselor, history mengirim `intake_answers`.
+- **Pemeriksaan:** `be: npm test` **393/394** (gagal: tes motivasi hero, baseline), `be: check` **PASS**; `fe: tsc -b`, `lint`, `build` **PASS**. Uji browser dengan halaman uji sementara (API tiruan, sudah dihapus): catatan klien dan tindak lanjut tampil di Riwayat klien; viewer consent menampilkan status dan PDF bertanda tangan. Riwayat konselor dengan login asli (kata sandi riwayat) **NOT RUN**.
+- **Catatan:** jam sesi di Riwayat konselor diambil dari bagian jam string `starts_at` (UTC), bukan WITA; belum diperbaiki di batch ini.
+
+## 2026-11-28 — Jam dan tanggal sesi di Riwayat konselor memakai WITA
+
+- **Masalah:** `KonselorRiwayatPage` mengambil tanggal dan jam dari potongan string `starts_at` (timestamp UTC), sehingga jam tampil 8 jam lebih awal (sesi 09.00 WITA tampil 01.00) dan sesi sebelum 08.00 WITA tercatat pada tanggal sebelumnya.
+- **Perbaikan:** tanggal dan jam dihitung dengan zona `Asia/Makassar` (`formatWitaTime`, helper baru `witaDateKey` di `lib/witaTime.ts`); "hari ini" untuk filter periode juga memakai tanggal WITA.
+- **Pemeriksaan:** `fe: tsc -b`, `lint`, `build` **PASS**; uji Node: `2026-11-20T01:00:00Z` → `2026-11-20 09:00`, `2026-11-19T23:30:00Z` → `2026-11-20 07:30`. Uji browser dengan login asli **NOT RUN**.
+
+## 2026-11-29 — Riwayat konselor: tampilan terkunci dengan pratinjau buram
+
+- **Permintaan:** area di belakang form kata sandi Riwayat konselor kosong; ubah menjadi re-autentikasi di dalam halaman dengan latar pratinjau buram yang aman, Navbar/Sidebar tetap aktif.
+- **Perubahan (`fe/src/pages/counselor/KonselorRiwayatPage.tsx`):** overlay `fixed` (offset manual navbar/sidebar/bottom nav) diganti container `relative isolate` setinggi area konten (`min-h` dihitung dari `100dvh` dikurangi navbar, padding, dan bottom nav ponsel) dengan overlay `absolute inset-0` (gradien putih ke `primary-soft`, kartu di tengah, scroll internal bila layar pendek). Komponen lokal `HistoryLockedPreview` merender kerangka statis (header, bar pencarian/format/periode, 6 kartu klien skeleton) dengan `blur-md`, `pointer-events-none`, `select-none`, `aria-hidden`, `inert`, `overflow-hidden`; tidak ada data riwayat di DOM saat terkunci. Konten terbuka dibungkus animasi `history-reveal-enter`. `loadingHistory` kini mulai `true` dan selesai saat permintaan awal selesai (sebelumnya sempat tampil "Belum ada riwayat" sesaat). Saat terkunci kembali/habis waktu, `apiClients` dan error dikosongkan. Logika verifikasi, pesan error, dan teks form tidak berubah.
+- **`fe/src/index.css`:** keyframes `history-lock-fade`, `history-reveal`, kelas `history-lock-enter`, `history-lock-card-enter` (memakai `sheet-modal-pop`), `history-reveal-enter`, dimatikan pada `prefers-reduced-motion`.
+- **Pemeriksaan:** `fe: tsc -b`, `npm run lint`, `npm run build` **PASS**. Browser lokal dengan halaman uji sementara (KonselorLayout + halaman asli, tanpa login; sudah dihapus): desktop dan 375px tanpa scroll halaman/horizontal, kartu di tengah area konten di atas bottom nav, klik Sidebar berpindah route, pratinjau hanya berisi label statis; akses dengan grant tiruan menampilkan konten dengan animasi, "Kunci Sekarang" kembali ke tampilan terkunci. Unlock dengan kata sandi dan data asli **NOT RUN**.
+- **Lanjutan (permintaan pengguna):** tombol "Batal" pada form buka riwayat dihapus beserta `closePw`/`useNavigate` yang tidak lagi dipakai; navigasi keluar cukup lewat Sidebar/Navbar/bottom nav yang tetap aktif. `tsc -b` dan eslint file **PASS**.
+
+## 2026-11-29 — Riwayat klien: periode akademik aktif terpilih otomatis
+
+- **Permintaan:** filter periode akademik di Riwayat klien otomatis memilih periode yang sedang aktif.
+- **Temuan:** `periodId` dimulai dari `"all"` dan tidak pernah diubah setelah periode dimuat; panel `AcademicPeriodFilter` hanya menyorot tahun ajaran terbaru, bukan yang aktif.
+- **Perubahan (`fe/src/pages/client/KlienRiwayatPage.tsx`):** di `applyHistory`, pada pemuatan pertama yang berisi periode, dipilih periode dengan `starts_on <= hari ini <= ends_on` (tanggal WITA via `witaDateKey`). Bila tidak ada periode aktif, tetap "Semua periode". Pemilihan otomatis hanya sekali (`useRef`) dan tidak menimpa pilihan klien saat data dimuat ulang. Komponen bersama `AcademicPeriodFilter` tidak diubah.
+- **Pemeriksaan:** `fe: npm run lint`, `npm run build` **PASS** (`fe` tidak punya skrip `test`). Uji browser **BLOCKED**: `/klien/riwayat` diarahkan ke `/login` dan tidak ada akun uji klien di proyek.
+- **Catatan:** riwayat dari semester sebelumnya tidak langsung terlihat; klien perlu memilih "Semua periode" atau periode lain.
+
+## 2026-11-29 — Feedback publik: loading skeleton
+
+- **Permintaan:** halaman Feedback publik memakai loading skeleton, bukan hanya teks "Memuat".
+- **Perubahan (`fe/src/pages/public/FeedbackPage.tsx`):** komponen lokal `ReviewCardSkeleton` (memakai `Skeleton` dari `components/shared/Skeleton.tsx`) meniru kartu ulasan: baris bintang dan tanggal, tiga baris komentar, footer bergaris. Saat memuat tampil 4 kartu (`PAGE_SIZE`) dalam grid 1/2 kolom yang sama dengan daftar asli, dibungkus `role="status"` dengan label `sr-only` "Memuat feedback publik...". Angka rata-rata dan teks jumlah feedback juga diganti skeleton selama memuat (sebelumnya tampil "–" dan "0 feedback"). Penanganan error dan empty state tidak berubah.
+- **Pemeriksaan:** `fe: tsc -b`, eslint file, `npm run build` **PASS**. Uji browser **NOT RUN**.
+
+## 2026-11-29 — Loading skeleton viewer consent dan panel logo admin
+
+- **Permintaan:** dua spinner non-tombol (viewer informed consent dan panel logo Lasallian DNA) diganti loading skeleton.
+- **Perubahan:** `fe/src/components/consent/SignedConsentViewerModal.tsx`: saat ringkasan consent dimuat tampil skeleton baris ringkasan dan 3 baris peserta (nama, status, tombol) dalam daftar berbingkai yang sama. `fe/src/components/admin/settings/HomepageLogoPanel.tsx`: saat logo dimuat tampil skeleton grid dua kolom (pratinjau logo kampus + logo, field file, field keterangan, tombol simpan). Keduanya memakai `Skeleton` bersama dengan `role="status"` dan label `sr-only`. Spinner tombol (`Loader2`) dan penanganan error tidak berubah.
+- **Pemeriksaan:** `fe: tsc -b`, eslint kedua file, `npm run build` **PASS**. Uji browser **NOT RUN** (kedua komponen butuh login konselor/admin).
+
+## 2026-11-29 — Spinner fallback halaman lazy dihapus
+
+- **Permintaan:** setelah hard refresh, Beranda konselor menampilkan layar "Memeriksa sesi SiCARE..." (dipertahankan), lalu spinner primary tanpa teks, lalu skeleton halaman. Spinner kedua dihapus agar animasi loading tidak berlapis.
+- **Temuan:** spinner kedua adalah `PageFallback` di `fe/src/app/router.tsx`, fallback `Suspense` saat chunk halaman lazy diunduh. Dipakai bersama oleh semua halaman lazy (klien, konselor, admin, Kepala LMI, publik, guest).
+- **Perubahan:** elemen spinner dihapus; `PageFallback` kini hanya `div` `min-h-[40vh]` dengan `role="status"` dan label `sr-only` "Memuat halaman...", agar tinggi area konten tidak melompat. Route tidak diubah. `AuthLoadingScreen` di `RouteGuards.tsx` tidak diubah.
+- **Pemeriksaan:** `fe: tsc -b`, eslint file, `npm run build` **PASS**. Preview lokal `/feedback` (backend mati) tampil tanpa elemen `animate-spin`. Hard refresh Beranda konselor dengan login **NOT RUN**.
+- **Catatan:** pada koneksi lambat, area konten kosong sesaat sebelum skeleton halaman tampil.
+
+## 2026-11-29 — Quick wins audit codebase
+
+- **Permintaan:** audit menyeluruh be/, fe/, supabase/ (dead code, performa, modularitas), lalu pengguna menyetujui eksekusi 5 quick wins.
+- **Perubahan:**
+  - `fe/src/pages/client/KlienAktivitasPage.tsx`: consent klien hanya diambil untuk sesi `scheduled`/`ongoing`. Status consent hanya dibaca kartu sesi berlangsung dan kartu mendatang berstatus `scheduled`, jadi tampilan tidak berubah. Request per booking riwayat (yang juga menginisialisasi record consent di server) tidak lagi dikirim. `InformedConsentModal` tetap memuat consent sendiri saat dibuka.
+  - Dead code: `SNAP`, `PX`, `H`, `yOf`, `clamp` (`scheduleUtils.ts`), `SERVICE_DAY_NAMES` (`operationalRules.ts`), method hero-motivation duplikat di `lib/adminApi.ts` dan `getPublicHeroMotivations` duplikat di `lib/publicApi.ts`; di backend import/variabel tak terpakai (`admin.validator.js`, `whatsapp.scheduler.js`, `whatsapp.worker.js`, `consent.service.js`) dan nilai awal yang selalu ditimpa (`whatsapp.worker.js`, `fonnte.service.js`, `loginAttempts.service.js`, `templates/whatsapp/index.js`).
+  - `fe/src/features/history/hooks/useCounselorHistoryAccess.ts`: interval 1 detik hanya berjalan selama `accessUntil` atau `lockedUntil` belum direset ke 0, sehingga halaman Riwayat konselor tidak di-render ulang tiap detik saat terkunci tanpa cooldown. Listener focus/pageshow/visibilitychange dan timeout kedaluwarsa tetap.
+  - `be/src/workers/whatsapp.scheduler.js`: nama klien (`profiles`) dan konselor (`counselor_profiles`) untuk booking terkonfirmasi dimuat sekali per putaran dengan `.in()`; fallback "Klien"/"Konselor" tetap.
+  - `fe/src/app/router.tsx`: empat layout peran memakai `lazyPage` dengan fallback `AuthLoadingScreen` (kini diekspor dari `RouteGuards.tsx`) dan `PageErrorBoundary`. Route tidak berubah.
+  - Tes: `whatsappScheduler.test.js` menyesuaikan mock ke `.in()` dan memeriksa nama di payload; `heroMotivations.test.js` membaca definisi API dari `features/admin/api/adminApi.ts` dan `features/public/api/publicApi.ts`.
+- **Pemeriksaan:** `be: npm run check` **PASS**, `npm test` **393/394** (kegagalan baseline `heroMotivations.test.js` `type="text"` di `AdminPengaturanPage.tsx`, sudah ada di HEAD), `eslint src` 1 error baseline (`tokenEncryption.service.js:209`), `npm run typecheck` 2 error baseline di `education.service.js` (tipe database usang). `fe: npm run lint`, `npm run build` **PASS** (entry 545 KB → 502 KB). Preview lokal: `/konselor` tanpa sesi diarahkan ke `/login`, modul router dan RouteGuards termuat. Uji dengan login asli **NOT RUN**.
+- **Lanjutan yang disarankan:** endpoint batch status consent atau filter server untuk `allBookings`/`allSessions`; pemecahan `consent.service.js`; komponen Sidebar/BottomNav bersama untuk layout peran.

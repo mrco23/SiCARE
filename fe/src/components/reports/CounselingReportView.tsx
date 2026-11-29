@@ -175,12 +175,12 @@ function mapBookingToReportRow(
     cancelCategory: isMissed
       ? `Sesi ${MISSED_SESSION_LABEL.toLowerCase()}`
       : isExpired
-        ? `Booking ${EXPIRED_BOOKING_LABEL.toLowerCase()}`
+        ? `Permintaan ${EXPIRED_BOOKING_LABEL.toLowerCase()}`
         : dto.status === "rejected"
         ? "Ditolak konselor"
         : session?.status === "cancelled"
           ? "Sesi dibatalkan"
-          : "Booking dibatalkan",
+          : "Permintaan dibatalkan",
   };
 }
 
@@ -938,7 +938,7 @@ export default function CounselingReportView({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <MetricGroup title="Keseluruhan">
                 <MetricRow
-                  label="Total booking & sesi"
+                  label="Total permintaan & sesi"
                   value={totalSessionsDisplay}
                 />
                 <MetricRow
@@ -1149,8 +1149,8 @@ export default function CounselingReportView({
           <h2 className="font-bold text-slate-900">Analisis pembatalan</h2>
           <p className="mt-1 text-xs text-slate-500">
             {source.role === "headlmi"
-              ? "Ringkasan kategori pembatalan/penolakan dari data booking aktual."
-              : "Ringkasan alasan pembatalan/penolakan dari data booking aktual."}
+              ? "Ringkasan kategori pembatalan/penolakan dari data permintaan konseling aktual."
+              : "Ringkasan alasan pembatalan/penolakan dari data permintaan konseling aktual."}
           </p>
         </div>
         {loading ? (
@@ -1214,7 +1214,7 @@ export default function CounselingReportView({
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">ID Booking</th>
+                  <th className="px-4 py-3">ID Permintaan</th>
                   <th className="px-4 py-3">Tanggal</th>
                   <th className="px-4 py-3">Jenis sesi</th>
                   <th className="px-4 py-3">Konselor</th>

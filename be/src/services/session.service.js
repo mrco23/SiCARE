@@ -61,7 +61,25 @@ export const sessionService = {
 
   async getSessionDetail({ authProfile, sessionId }) {
     const client = getClient();
-    return sessionRepository.findForParty(client, sessionId, authProfile);
+    const session = await sessionRepository.findForParty(client, sessionId, authProfile);
+    // Klien pemilik sesi selesai melihat "catatan untuk klien" dan "tindak lanjut" (2026-11-28).
+    // Catatan pribadi konselor tidak pernah dipilih untuk klien.
+    if (authProfile.app_role === "client" && session.status === "completed") {
+      try {
+        const { data, error } = await client
+          .from("session_notes")
+          .select("client_note,follow_up")
+          .eq("session_id", session.id)
+          .maybeSingle();
+        if (error) throw error;
+        session.client_notes = data
+          ? { client_note: data.client_note ?? null, follow_up: data.follow_up ?? null }
+          : null;
+      } catch (notesError) {
+        console.warn("Gagal membaca catatan sesi untuk klien:", notesError?.message);
+      }
+    }
+    return session;
   },
 
   async transitionSession({ authUser, authProfile, sessionId, targetStatus, reason = null, notes = null }) {

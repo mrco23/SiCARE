@@ -23,23 +23,28 @@ export const INTAKE_TOPICS = [
 export const INTAKE_YESNO_OPTIONS: {
   key: IntakeAnswerKey;
   label: string;
+  /** Label ringkas untuk tampilan konselor; pertanyaan lengkap tetap di `label`. */
+  shortLabel: string;
   choices: readonly ("Ya" | "Mungkin" | "Tidak")[];
 }[] = [
-  { key: "selfHarm", label: "Apakah Anda sedang merasa ingin bunuh diri?", choices: ["Ya", "Tidak"] },
+  { key: "selfHarm", label: "Apakah Anda sedang merasa ingin bunuh diri?", shortLabel: "Keinginan bunuh diri", choices: ["Ya", "Tidak"] },
   {
     key: "distress",
+    shortLabel: "Kesedihan / depresi berat",
     label:
       "Apakah Anda sedang merasakan kesedihan, kehilangan, atau depresi yang luar biasa?",
     choices: ["Ya", "Mungkin", "Tidak"],
   },
   {
     key: "abuse",
+    shortLabel: "Pengalaman pelecehan",
     label:
       "Apakah Anda pernah mengalami pelecehan? (fisik, seksual, dan/atau emosional)",
     choices: ["Ya", "Mungkin", "Tidak"],
   },
   {
     key: "substance",
+    shortLabel: "Penggunaan obat-obatan",
     label: "Apakah saat ini Anda sedang menggunakan obat-obatan?",
     choices: ["Ya", "Mungkin", "Tidak"],
   },
@@ -50,27 +55,43 @@ export const INTAKE_SCALE_OPTIONS: { key: IntakeScaleKey; label: string }[] = [
   { key: "finance", label: "Keadaan finansial" },
 ];
 
-export const INTAKE_ESSAY_OPTIONS: { key: IntakeEssayKey; label: string }[] = [
-  { key: "complaint", label: "Deskripsikan keluhan yang Anda rasakan" },
+/** Skala kualitas tidur & keadaan finansial: 1–5 (booking.validator.js). */
+export const INTAKE_SCALE_MAX = 5;
+
+export const INTAKE_ESSAY_OPTIONS: { key: IntakeEssayKey; label: string; shortLabel: string }[] = [
+  {
+    key: "complaint",
+    shortLabel: "Keluhan yang dirasakan",
+    label: "Deskripsikan keluhan yang Anda rasakan",
+  },
   {
     key: "history",
+    shortLabel: "Riwayat keluhan",
     label: "Deskripsikan riwayat terjadinya keluhan secara jelas dan rinci",
   },
-  { key: "reason", label: "Keluhan dan alasan ingin memulai konseling" },
+  {
+    key: "reason",
+    shortLabel: "Alasan memulai konseling",
+    label: "Keluhan dan alasan ingin memulai konseling",
+  },
   {
     key: "efforts",
+    shortLabel: "Upaya yang sudah dilakukan",
     label: "Apa yang sudah dilakukan untuk menangani masalah ini?",
   },
   {
     key: "goal",
+    shortLabel: "Solusi yang diharapkan",
     label: "Solusi apa yang diinginkan dari bantuan yang diterima?",
   },
   {
     key: "strengths",
+    shortLabel: "Kelebihan diri",
     label: "Apa kelebihan diri Anda?",
   },
   {
     key: "weaknesses",
+    shortLabel: "Kekurangan diri",
     label: "Apa kekurangan diri Anda?",
   },
 ];

@@ -1,70 +1,75 @@
-import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "react";
+import { Suspense, type ComponentType, type LazyExoticComponent } from "react";
+import { lazyPage } from "../lib/lazyPage";
+import { PageErrorBoundary } from "../components/shared/PageErrorBoundary";
 import { Navigate, Routes, Route } from "react-router-dom";
-import { GuestOnlyRoute, ProtectedRoute } from "../features/auth/RouteGuards";
+import { AuthLoadingScreen, GuestOnlyRoute, ProtectedRoute } from "../features/auth/RouteGuards";
 
 /* Auth */
 import Login from "../pages/auth/Login";
 import Register from "../pages/auth/Register";
-const AuthConfirmedPage = lazy(() => import("../pages/auth/AuthConfirmedPage"));
-const ResetPasswordPage = lazy(() => import("../pages/auth/ResetPasswordPage"));
+const AuthConfirmedPage = lazyPage(() => import("../pages/auth/AuthConfirmedPage"));
+const ResetPasswordPage = lazyPage(() => import("../pages/auth/ResetPasswordPage"));
 
 /* Layouts */
-import KonselorLayout from "../layouts/KonselorLayout";
-import AdminLayout from "../layouts/AdminLayout";
-import KlienLayout from "../layouts/KlienLayout";
-import KepalaLMILayout from "../layouts/KepalaLMILayout";
+const KonselorLayout = lazyPage(() => import("../layouts/KonselorLayout"));
+const AdminLayout = lazyPage(() => import("../layouts/AdminLayout"));
+const KlienLayout = lazyPage(() => import("../layouts/KlienLayout"));
+const KepalaLMILayout = lazyPage(() => import("../layouts/KepalaLMILayout"));
 
 /* Client */
-const KlienBerandaPage = lazy(() => import("../pages/client/KlienBerandaPage"));
-const KlienPesananPage = lazy(() => import("../pages/client/KlienPesananPage"));
-const KlienAktivitasPage = lazy(() => import("../pages/client/KlienAktivitasPage"));
-const KlienKonselorPage = lazy(() => import("../pages/client/KlienKonselorPage"));
-const KlienRiwayatPage = lazy(() => import("../pages/client/KlienRiwayatPage"));
-const KlienPengaturanPage = lazy(() => import("../pages/client/KlienPengaturanPage"));
+const KlienBerandaPage = lazyPage(() => import("../pages/client/KlienBerandaPage"));
+const KlienPesananPage = lazyPage(() => import("../pages/client/KlienPesananPage"));
+const KlienAktivitasPage = lazyPage(() => import("../pages/client/KlienAktivitasPage"));
+const KlienKonselorPage = lazyPage(() => import("../pages/client/KlienKonselorPage"));
+const KlienRiwayatPage = lazyPage(() => import("../pages/client/KlienRiwayatPage"));
+const KlienPengaturanPage = lazyPage(() => import("../pages/client/KlienPengaturanPage"));
 
 /* Admin */
-const AdminBerandaPage = lazy(() => import("../pages/admin/AdminBerandaPage"));
-const AdminActivityPage = lazy(() => import("../pages/admin/AdminAktivitasPage"));
-const AdminFeedbackPage = lazy(() => import("../pages/admin/AdminFeedbackPage"));
-const AdminPeriodePage = lazy(() => import("../pages/admin/AdminPeriodePage"));
-const AdminKonselingPage = lazy(() => import("../pages/admin/AdminKonselingPage"));
-const AdminLaporanPage = lazy(() => import("../pages/admin/AdminLaporanPage.tsx"));
-const AdminAkunPage = lazy(() => import("../pages/admin/AdminAkunPage"));
-const AdminPengaturanPage = lazy(() => import("../pages/admin/AdminPengaturanPage.tsx"));
+const AdminBerandaPage = lazyPage(() => import("../pages/admin/AdminBerandaPage"));
+const AdminActivityPage = lazyPage(() => import("../pages/admin/AdminAktivitasPage"));
+const AdminFeedbackPage = lazyPage(() => import("../pages/admin/AdminFeedbackPage"));
+const AdminPeriodePage = lazyPage(() => import("../pages/admin/AdminPeriodePage"));
+const AdminKonselingPage = lazyPage(() => import("../pages/admin/AdminKonselingPage"));
+const AdminLaporanPage = lazyPage(() => import("../pages/admin/AdminLaporanPage.tsx"));
+const AdminAkunPage = lazyPage(() => import("../pages/admin/AdminAkunPage"));
+const AdminPengaturanPage = lazyPage(() => import("../pages/admin/AdminPengaturanPage.tsx"));
 
 /* Public */
 import HomePage from "../pages/public/HomePage";
 import PublicLayout from "../layouts/PublicLayout";
-const AboutPage = lazy(() => import("../pages/public/AboutPage"));
-const MoodTrackerPage = lazy(() => import("../pages/public/MoodTrackerPage"));
-const MoodCheckPage = lazy(() => import("../pages/public/MoodCheckPage"));
-const FeedbackPage = lazy(() => import("../pages/public/FeedbackPage"));
-const CounselorPage = lazy(() => import("../pages/public/CounselorPage"));
-const PanduanPage = lazy(() => import("../pages/public/PanduanPage"));
+const AboutPage = lazyPage(() => import("../pages/public/AboutPage"));
+const MoodTrackerPage = lazyPage(() => import("../pages/public/MoodTrackerPage"));
+const MoodCheckPage = lazyPage(() => import("../pages/public/MoodCheckPage"));
+const FeedbackPage = lazyPage(() => import("../pages/public/FeedbackPage"));
+const CounselorPage = lazyPage(() => import("../pages/public/CounselorPage"));
+const PanduanPage = lazyPage(() => import("../pages/public/PanduanPage"));
 
 /* Counselor */
-const KonselorBerandaPage = lazy(() => import("../pages/counselor/KonselorBerandaPage"));
-const KonselorJadwalPage = lazy(() => import("../pages/counselor/KonselorJadwalPage"));
-const KonselorRiwayatPage = lazy(() => import("../pages/counselor/KonselorRiwayatPage"));
-const KonselorPermintaanPage = lazy(() => import("../pages/counselor/KonselorPermintaanPage.tsx"));
-const KonselorAktivitasPage = lazy(() => import("../pages/counselor/KonselorAktivitasPage"));
-const KonselorPengaturanPage = lazy(() => import("../pages/counselor/KonselorPengaturanPage.tsx"));
-const KonselorFeedbackPage = lazy(() => import("../pages/counselor/KonselorFeedbackPage.tsx"));
+const KonselorBerandaPage = lazyPage(() => import("../pages/counselor/KonselorBerandaPage"));
+const KonselorJadwalPage = lazyPage(() => import("../pages/counselor/KonselorJadwalPage"));
+const KonselorRiwayatPage = lazyPage(() => import("../pages/counselor/KonselorRiwayatPage"));
+const KonselorPermintaanPage = lazyPage(() => import("../pages/counselor/KonselorPermintaanPage.tsx"));
+const KonselorAktivitasPage = lazyPage(() => import("../pages/counselor/KonselorAktivitasPage"));
+const KonselorPengaturanPage = lazyPage(() => import("../pages/counselor/KonselorPengaturanPage.tsx"));
+const KonselorFeedbackPage = lazyPage(() => import("../pages/counselor/KonselorFeedbackPage.tsx"));
 
 /* Head LMI */
-const KepalaLMIBerandaPage = lazy(() => import("../pages/headlmi/KepalaLMIBerandaPage.tsx"));
-const KepalaLMILaporanPage = lazy(() => import("../pages/headlmi/KepalaLMILaporanPage.tsx"));
-const KepalaLMIPengaturanPage = lazy(() => import("../pages/headlmi/KepalaLMIPengaturanPage.tsx"));
-const KepalaLMIFeedbackPage = lazy(() => import("../pages/headlmi/KepalaLMIFeedbackPage.tsx"));
+const KepalaLMIBerandaPage = lazyPage(() => import("../pages/headlmi/KepalaLMIBerandaPage.tsx"));
+const KepalaLMILaporanPage = lazyPage(() => import("../pages/headlmi/KepalaLMILaporanPage.tsx"));
+const KepalaLMIPengaturanPage = lazyPage(() => import("../pages/headlmi/KepalaLMIPengaturanPage.tsx"));
+const KepalaLMIFeedbackPage = lazyPage(() => import("../pages/headlmi/KepalaLMIFeedbackPage.tsx"));
 
 /* Guest Informed Consent Portal */
-const GuestConsentPage = lazy(() => import("../pages/guest/GuestConsentPage.tsx"));
+const GuestConsentPage = lazyPage(() => import("../pages/guest/GuestConsentPage.tsx"));
 
-/** Halaman dimuat saat dibuka (code splitting); tata letak tetap tampil selama halaman dimuat. */
+/**
+ * Halaman dimuat saat dibuka (code splitting); tata letak tetap tampil selama halaman dimuat.
+ * Sengaja tanpa spinner: sesudah layar "Memeriksa sesi" halaman sudah punya skeleton sendiri,
+ * jadi area ini hanya ruang kosong agar tidak ada animasi loading berlapis.
+ */
 function PageFallback() {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
-      <span className="h-8 w-8 animate-spin rounded-full border-4 border-[#064E3B]/20 border-t-[#064E3B]" />
+    <div className="min-h-[40vh]" role="status" aria-live="polite">
       <span className="sr-only">Memuat halaman...</span>
     </div>
   );
@@ -72,9 +77,21 @@ function PageFallback() {
 
 function page(Component: LazyExoticComponent<ComponentType>) {
   return (
-    <Suspense fallback={<PageFallback />}>
-      <Component />
-    </Suspense>
+    <PageErrorBoundary>
+      <Suspense fallback={<PageFallback />}>
+        <Component />
+      </Suspense>
+    </PageErrorBoundary>
+  );
+}
+
+function roleLayout(Layout: LazyExoticComponent<ComponentType>) {
+  return (
+    <PageErrorBoundary>
+      <Suspense fallback={<AuthLoadingScreen />}>
+        <Layout />
+      </Suspense>
+    </PageErrorBoundary>
   );
 }
 
@@ -97,7 +114,7 @@ export default function AppRouter() {
       <Route path="/auth/reset-password" element={page(ResetPasswordPage)} />
       <Route path="/consent/invite" element={page(GuestConsentPage)} />
 
-      <Route path="/klien" element={<ProtectedRoute allowedRoles={["client"]}><KlienLayout /></ProtectedRoute>}>
+      <Route path="/klien" element={<ProtectedRoute allowedRoles={["client"]}>{roleLayout(KlienLayout)}</ProtectedRoute>}>
         <Route index element={page(KlienBerandaPage)} />
         <Route path="permintaan" element={page(KlienPesananPage)} />
         {/* Alamat lama tetap diarahkan ke halaman baru (tautan/bookmark lama). */}
@@ -108,7 +125,7 @@ export default function AppRouter() {
         <Route path="pengaturan" element={page(KlienPengaturanPage)} />
       </Route>
 
-      <Route path="/konselor" element={<ProtectedRoute allowedRoles={["counselor"]}><KonselorLayout /></ProtectedRoute>}>
+      <Route path="/konselor" element={<ProtectedRoute allowedRoles={["counselor"]}>{roleLayout(KonselorLayout)}</ProtectedRoute>}>
         <Route index element={page(KonselorBerandaPage)} />
         <Route path="aktivitas" element={page(KonselorAktivitasPage)} />
         <Route path="permintaan" element={page(KonselorPermintaanPage)} />
@@ -118,7 +135,7 @@ export default function AppRouter() {
         <Route path="pengaturan" element={page(KonselorPengaturanPage)} />
       </Route>
 
-      <Route path="/admin" element={<ProtectedRoute allowedRoles={["admin"]}><AdminLayout /></ProtectedRoute>}>
+      <Route path="/admin" element={<ProtectedRoute allowedRoles={["admin"]}>{roleLayout(AdminLayout)}</ProtectedRoute>}>
         <Route index element={page(AdminBerandaPage)} />
         <Route path="aktivitas" element={page(AdminActivityPage)} />
         <Route path="akun" element={page(AdminAkunPage)} />
@@ -129,7 +146,7 @@ export default function AppRouter() {
         <Route path="pengaturan" element={page(AdminPengaturanPage)} />
       </Route>
 
-      <Route path="/kepala-lmi" element={<ProtectedRoute allowedRoles={["head_lmi"]}><KepalaLMILayout /></ProtectedRoute>}>
+      <Route path="/kepala-lmi" element={<ProtectedRoute allowedRoles={["head_lmi"]}>{roleLayout(KepalaLMILayout)}</ProtectedRoute>}>
         <Route index element={page(KepalaLMIBerandaPage)} />
         <Route path="laporan" element={page(KepalaLMILaporanPage)} />
         <Route path="feedback" element={page(KepalaLMIFeedbackPage)} />

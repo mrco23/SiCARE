@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Prototype Kunci Riwayat – SiCARE</title>
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { primary: "#064E3B", "primary-soft": "#e8f9f0" },
+          fontFamily: { sans: ["Inter", "sans-serif"], display: ["Montserrat", "sans-serif"] },
+        },
+      },
+    };
+  </script>
+  <style>
+    .stage { transition: width .25s ease; }
+    @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+    .pop { animation: pop .18s ease-out; }
+    @keyframes shake { 10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(2px); } 30%, 50%, 70% { transform: translateX(-4px); } 40%, 60% { transform: translateX(4px); } }
+    .shake { animation: shake .4s; }
+    @media (prefers-reduced-motion: reduce) { .stage, .pop, .shake { transition: none; animation: none; } }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 font-sans text-gray-900 antialiased">
+  <header class="mx-auto max-w-[1180px] px-4 pt-8 sm:px-6">
+    <p class="text-xs font-semibold uppercase tracking-wider text-primary">Prototype · Kunci Riwayat Konseling (konselor)</p>
+    <h1 class="mt-1 font-display text-2xl font-extrabold">Modal "Buka Riwayat Konseling" yang lebih jelas dan menenangkan</h1>
+    <p class="mt-2 max-w-3xl text-sm text-gray-600">
+      Kunci hanya menutupi area halaman (navbar & sidebar tetap bisa dipakai). Coba semua keadaan lewat tombol di bawah.
+      Sandi contoh: <code class="rounded bg-white px-1.5 py-0.5">1234</code>.
+    </p>
+    <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+      <span class="font-semibold text-gray-600">Keadaan:</span>
+      <button data-state="unlock" class="s-btn rounded-full border border-gray-300 bg-white px-3.5 py-1.5 font-semibold">Buka</button>
+      <button data-state="error" class="s-btn rounded-full border border-gray-300 bg-white px-3.5 py-1.5 font-semibold">Sandi salah</button>
+      <button data-state="locked" class="s-btn rounded-full border border-gray-300 bg-white px-3.5 py-1.5 font-semibold">Terkunci sementara</button>
+      <button data-state="setup" class="s-btn rounded-full border border-gray-300 bg-white px-3.5 py-1.5 font-semibold">Pertama kali</button>
+      <button data-state="success" class="s-btn rounded-full border border-gray-300 bg-white px-3.5 py-1.5 font-semibold">Berhasil</button>
+      <span class="ml-3 font-semibold text-gray-600">Tampilan:</span>
+      <button data-width="1080" class="w-btn rounded-full border border-gray-300 bg-white px-3.5 py-1.5 font-semibold">Desktop</button>
+      <button data-width="375" class="w-btn rounded-full border border-gray-300 bg-white px-3.5 py-1.5 font-semibold">Mobile</button>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-[1180px] px-4 py-6 sm:px-6">
+    <div id="stage" class="stage relative mx-auto max-w-full overflow-hidden rounded-3xl border border-gray-200 bg-[#f7fbf9] shadow-xl" style="width: 1080px; height: 680px">
+      <!-- Navbar -->
+      <div class="absolute inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-5">
+        <span class="font-display text-lg font-extrabold text-primary">SiCARE</span>
+        <span class="h-9 w-9 rounded-full bg-gray-200"></span>
+      </div>
+      <!-- Sidebar (desktop) -->
+      <aside id="sidebar" class="absolute bottom-0 left-0 top-16 z-30 w-56 border-r border-gray-200 bg-white p-4 text-sm">
+        <p class="rounded-xl px-3 py-2 text-gray-700">Beranda</p>
+        <p class="rounded-xl px-3 py-2 text-gray-700">Aktivitas Saya</p>
+        <p class="rounded-xl px-3 py-2 text-gray-700">Permintaan</p>
+        <p class="rounded-xl px-3 py-2 text-gray-700">Jadwal</p>
+        <p class="rounded-xl bg-primary-soft px-3 py-2 font-semibold text-primary">Riwayat Konseling</p>
+        <p class="rounded-xl px-3 py-2 text-gray-700">Feedback</p>
+      </aside>
+      <!-- Bottom nav (mobile) -->
+      <nav id="bottomNav" class="absolute inset-x-0 bottom-0 z-30 hidden h-14 items-center justify-around border-t border-gray-200 bg-white text-[10px] font-semibold text-gray-500">
+        <span>Beranda</span><span>Aktivitas</span><span>Permintaan</span><span>Jadwal</span><span class="text-primary">Lainnya</span>
+      </nav>
+
+      <!-- Isi halaman (kabur, belum dimuat) -->
+      <section id="content" class="absolute bottom-0 left-56 right-0 top-16 p-6">
+        <p class="font-display text-2xl font-extrabold">Riwayat Konseling</p>
+        <div class="mt-4 space-y-3 opacity-60">
+          <div class="h-12 rounded-2xl bg-gray-200"></div>
+          <div class="h-24 rounded-2xl bg-gray-200"></div>
+          <div class="h-24 rounded-2xl bg-gray-200"></div>
+        </div>
+      </section>
+
+      <!-- Overlay kunci: hanya area halaman -->
+      <div id="overlay" class="absolute bottom-0 left-56 right-0 top-16 z-20 flex items-center justify-center overflow-y-auto bg-[#0c2619]/40 p-4 backdrop-blur-sm">
+        <div id="modal" class="pop w-full max-w-[420px]"></div>
+      </div>
+    </div>
+  </main>
+
+  <section class="mx-auto max-w-[1180px] px-4 pb-12 sm:px-6">
+    <div class="rounded-2xl border border-gray-200 bg-white p-6">
+      <h2 class="font-display text-lg font-extrabold">Yang berubah dari modal sekarang</h2>
+      <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-gray-700">
+        <li><b>Judul dan alasan yang jelas:</b> "Riwayat konseling terkunci" + satu kalimat kenapa dikunci, menggantikan paragraf panjang.</li>
+        <li><b>Dua info singkat:</b> akses berlaku 30 menit, dan sandi ini berbeda dari sandi login.</li>
+        <li><b>Kolom sandi lebih besar</b> dengan ikon mata di dalamnya; Enter langsung membuka.</li>
+        <li><b>Sisa percobaan sebagai 5 titik</b>, berubah merah saat salah; kolom bergetar halus dan pesan menjelaskan langkah berikutnya.</li>
+        <li><b>Keadaan terkunci sementara</b> dengan hitung mundur; tombol buka nonaktif sampai waktunya habis.</li>
+        <li><b>Pertama kali:</b> buat sandi + ulangi sandi, dengan centang syarat yang langsung berubah hijau.</li>
+        <li><b>Konfirmasi berhasil</b> singkat: "Akses dibuka sampai 11.30 WITA" sebelum halaman tampil.</li>
+        <li><b>Tombol sekunder "Kembali ke Beranda"</b> dan tautan "Lupa sandi riwayat? Ubah di Pengaturan".</li>
+      </ol>
+      <p class="mt-3 text-xs text-gray-500">Aturan yang sama dengan sekarang: 5 percobaan, akses 30 menit, sandi minimal 4 karakter, diubah di Pengaturan. Kolom "Ulangi sandi" dan hitung mundur hanya tampilan; durasi kunci mengikuti aturan yang sudah ada.</p>
+    </div>
+  </section>
+
+  <script>
+    const MAX = 5;
+    const state = { view: "unlock", width: 1080, used: 0, show: false, lockLeft: 0, timer: null, pw: "", pw2: "" };
+    const $ = (id) => document.getElementById(id);
+    const mobile = () => state.width < 640;
+
+    const shieldIcon = (tone) => `
+      <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${tone}">
+        <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9.5a2 2 0 0 1 4 0V11"/></svg>
+      </div>`;
+    const eye = (on) => on
+      ? `<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.2 2.3-2.4 3.5M6.2 6.2C4.3 7.5 2.8 9.4 2 12c1 2.5 5 7 10 7 1.6 0 3-.4 4.3-1"/></svg>`
+      : `<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+
+    function chips() {
+      return `
+        <div class="mt-4 grid grid-cols-2 gap-2 text-left text-[11px] text-gray-600">
+          <div class="rounded-xl bg-gray-50 px-3 py-2"><p class="font-semibold text-gray-800">Akses 30 menit</p>Terkunci lagi otomatis</div>
+          <div class="rounded-xl bg-gray-50 px-3 py-2"><p class="font-semibold text-gray-800">Bukan sandi login</p>Sandi khusus riwayat</div>
+        </div>`;
+    }
+    function dots() {
+      const left = MAX - state.used;
+      return `<div class="flex items-center gap-1.5" aria-label="Sisa percobaan ${left} dari ${MAX}">
+        ${Array.from({ length: MAX }, (_, i) => `<span class="h-1.5 w-5 rounded-full ${i < left ? (state.used ? "bg-amber-400" : "bg-primary/70") : "bg-red-300"}"></span>`).join("")}
+        <span class="ml-1 text-[11px] font-semibold ${state.used ? "text-amber-700" : "text-gray-500"}">${left} percobaan tersisa</span></div>`;
+    }
+    function pwField(id, label, value, disabled, invalid) {
+      return `
+        <label for="${id}" class="mt-5 block text-left text-sm font-semibold text-gray-800">${label}</label>
+        <div id="${id}Wrap" class="relative mt-1.5">
+          <input id="${id}" type="${state.show ? "text" : "password"}" value="${value}" ${disabled ? "disabled" : ""} autocomplete="off"
+            class="h-12 w-full rounded-xl border ${invalid ? "border-red-400 ring-4 ring-red-100" : "border-gray-300"} px-4 pr-12 text-base tracking-wide outline-none focus:border-primary focus:ring-4 focus:ring-primary/15 disabled:bg-gray-100 disabled:text-gray-400" />
+          <button type="button" data-act="eye" aria-label="${state.show ? "Sembunyikan sandi" : "Lihat sandi"}" class="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100">${eye(state.show)}</button>
+        </div>`;
+    }
+    const footer = `
+      <div class="mt-5 flex flex-col items-center gap-2 border-t border-gray-100 pt-4 text-xs text-gray-500">
+        <button type="button" data-act="back" class="font-semibold text-gray-700 hover:underline">Kembali ke Beranda</button>
+        <p>Lupa sandi riwayat? <a href="#" data-act="settings" class="font-semibold text-primary hover:underline">Ubah di Pengaturan</a></p>
+      </div>`;
+
+    function renderModal() {
+      const m = $("modal");
+      const card = (inner) => `<form id="form" class="rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-7">${inner}</form>`;
+      if (state.view === "success") {
+        m.innerHTML = card(`
+          ${shieldIcon("bg-primary-soft text-primary")}
+          <h2 class="mt-4 font-display text-xl font-extrabold">Riwayat terbuka</h2>
+          <p class="mt-1 text-sm text-gray-600">Akses berlaku sampai <b>11.30 WITA</b>. Setelah itu riwayat terkunci lagi otomatis.</p>
+          <button type="button" data-act="reset" class="mt-5 h-12 w-full rounded-xl bg-primary text-sm font-semibold text-white">Lihat riwayat</button>`);
+        return;
+      }
+      if (state.view === "setup") {
+        const okLen = state.pw.length >= 4;
+        const okSame = state.pw.length > 0 && state.pw === state.pw2;
+        const check = (ok, t) => `<li class="flex items-center gap-2 ${ok ? "text-primary" : "text-gray-500"}"><span class="flex h-4 w-4 items-center justify-center rounded-full ${ok ? "bg-primary text-white" : "border border-gray-300"} text-[10px]">${ok ? "✓" : ""}</span>${t}</li>`;
+        m.innerHTML = card(`
+          ${shieldIcon("bg-amber-50 text-amber-600")}
+          <h2 class="mt-4 font-display text-xl font-extrabold">Buat sandi riwayat</h2>
+          <p class="mt-1 text-sm text-gray-600">Satu kali saja. Sandi ini melindungi catatan konseling, terpisah dari sandi login Anda.</p>
+          ${pwField("pw", "Sandi riwayat baru", state.pw, false, false)}
+          ${pwField("pw2", "Ulangi sandi", state.pw2, false, state.pw2.length > 0 && !okSame)}
+          <ul class="mt-3 space-y-1.5 text-left text-xs">${check(okLen, "Minimal 4 karakter")}${check(okSame, "Kedua sandi sama")}</ul>
+          <button type="submit" ${okLen && okSame ? "" : "disabled"} class="mt-5 h-12 w-full rounded-xl bg-primary text-sm font-semibold text-white disabled:opacity-40">Simpan &amp; buka riwayat</button>
+          ${footer.replace(/<p>Lupa[\s\S]*?<\/p>/, "")}`);
+        return;
+      }
+      const locked = state.view === "locked";
+      const error = state.view === "error";
+      m.innerHTML = card(`
+        ${shieldIcon(locked ? "bg-red-50 text-red-600" : "bg-primary-soft text-primary")}
+        <h2 class="mt-4 font-display text-xl font-extrabold">${locked ? "Terlalu banyak percobaan" : "Riwayat konseling terkunci"}</h2>
+        <p class="mt-1 text-sm text-gray-600">${locked
+          ? `Demi keamanan, coba lagi dalam <b id="countdown">${fmtLeft()}</b>.`
+          : "Catatan konseling bersifat rahasia. Masukkan sandi riwayat untuk membukanya."}</p>
+        ${locked ? "" : chips()}
+        ${pwField("pw", "Sandi riwayat", state.pw, locked, error)}
+        <div class="mt-2 flex items-center justify-between gap-2 text-left">
+          ${locked ? `<span class="text-[11px] font-semibold text-red-600">Semua percobaan habis</span>` : dots()}
+        </div>
+        ${error ? `<p class="mt-2 rounded-xl bg-red-50 px-3 py-2 text-left text-xs text-red-700">Sandi tidak cocok. Periksa huruf besar/kecil, lalu coba lagi.</p>` : ""}
+        <button type="submit" ${locked || state.pw.length === 0 ? "disabled" : ""} class="mt-5 h-12 w-full rounded-xl bg-primary text-sm font-semibold text-white disabled:opacity-40">Buka riwayat</button>
+        ${footer}`);
+      if (error) { const w = $("pwWrap"); w.classList.remove("shake"); void w.offsetWidth; w.classList.add("shake"); }
+    }
+    function fmtLeft() { const s = state.lockLeft; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+
+    function setView(v) {
+      clearInterval(state.timer);
+      state.view = v; state.pw = ""; state.pw2 = "";
+      if (v === "unlock") state.used = 0;
+      if (v === "error") state.used = Math.max(state.used, 2);
+      if (v === "locked") { state.used = MAX; state.lockLeft = 5 * 60; state.timer = setInterval(() => {
+        state.lockLeft -= 1; const c = $("countdown"); if (c) c.textContent = fmtLeft();
+        if (state.lockLeft <= 0) setView("unlock");
+      }, 1000); }
+      render();
+    }
+    function render() {
+      renderModal();
+      document.querySelectorAll(".s-btn").forEach((b) => paint(b, b.dataset.state === state.view));
+      document.querySelectorAll(".w-btn").forEach((b) => paint(b, Number(b.dataset.width) === state.width));
+      const pw = $("pw"); if (pw && !pw.disabled) { pw.focus(); pw.setSelectionRange(pw.value.length, pw.value.length); }
+    }
+    function paint(b, on) { b.classList.toggle("!bg-primary", on); b.classList.toggle("!text-white", on); b.classList.toggle("!border-primary", on); }
+
+    function layout() {
+      const m = mobile();
+      $("stage").style.width = state.width + "px";
+      $("stage").style.height = m ? "720px" : "680px";
+      $("sidebar").classList.toggle("hidden", m);
+      $("bottomNav").classList.toggle("hidden", !m); $("bottomNav").classList.toggle("flex", m);
+      for (const id of ["content", "overlay"]) {
+        $(id).classList.toggle("left-56", !m); $(id).classList.toggle("left-0", m);
+        $(id).classList.toggle("bottom-0", !m); $(id).classList.toggle("bottom-14", m);
+      }
+    }
+
+    $("modal").addEventListener("input", (e) => {
+      if (e.target.id === "pw") state.pw = e.target.value;
+      if (e.target.id === "pw2") state.pw2 = e.target.value;
+      if (state.view === "setup") { const sel = e.target.id; renderModal(); const el = $(sel); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      else { const btn = $("form").querySelector("[type=submit]"); btn.disabled = state.pw.length === 0; }
+    });
+    $("modal").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-act]"); if (!b) return;
+      e.preventDefault();
+      if (b.dataset.act === "eye") { state.show = !state.show; renderModal(); }
+      else if (b.dataset.act === "reset") setView("unlock");
+      else if (b.dataset.act === "back") alert("Kembali ke Beranda konselor");
+      else if (b.dataset.act === "settings") alert("Membuka Pengaturan → Sandi riwayat");
+    });
+    $("modal").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (state.view === "setup") return setView("success");
+      if (state.pw === "1234") return setView("success");
+      state.used += 1;
+      if (state.used >= MAX) return setView("locked");
+      state.view = "error"; state.pw = ""; render();
+    });
+    document.querySelectorAll(".s-btn").forEach((b) => b.addEventListener("click", () => setView(b.dataset.state)));
+    document.querySelectorAll(".w-btn").forEach((b) => b.addEventListener("click", () => { state.width = Number(b.dataset.width); layout(); render(); }));
+    layout(); render();
+  </script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { HttpError, parseBody, sendData } from "../lib/http.js";
 import {
   bookingListQuerySchema,
   createBookingSchema,
+  rebookBookingSchema,
   rescheduleBookingSchema,
   bookingTransitionSchema,
 } from "../validators/booking.validator.js";
@@ -14,7 +15,7 @@ export const bookingController = {
   async listBookings(req, res) {
     const filters = bookingListQuerySchema.safeParse(req.query);
     if (!filters.success) {
-      throw new HttpError(400, "VALIDATION_ERROR", "Filter booking tidak valid.", filters.error.issues);
+      throw new HttpError(400, "VALIDATION_ERROR", "Filter permintaan konseling tidak valid.", filters.error.issues);
     }
 
     const data = await bookingService.listBookings({
@@ -31,7 +32,7 @@ export const bookingController = {
 
   async getBooking(req, res) {
     if (!uuid.safeParse(req.params.id).success) {
-      throw new HttpError(400, "INVALID_ID", "ID booking tidak valid.");
+      throw new HttpError(400, "INVALID_ID", "ID permintaan konseling tidak valid.");
     }
 
     const data = await bookingService.getBookingDetail({
@@ -55,7 +56,7 @@ export const bookingController = {
 
   async rescheduleBooking(req, res) {
     if (!uuid.safeParse(req.params.id).success) {
-      throw new HttpError(400, "INVALID_ID", "ID booking tidak valid.");
+      throw new HttpError(400, "INVALID_ID", "ID permintaan konseling tidak valid.");
     }
 
     const input = parseBody(rescheduleBookingSchema, req.body);
@@ -69,9 +70,25 @@ export const bookingController = {
     return sendData(res, booking);
   },
 
+  async rebookBooking(req, res) {
+    if (!uuid.safeParse(req.params.id).success) {
+      throw new HttpError(400, "INVALID_ID", "ID permintaan konseling tidak valid.");
+    }
+
+    const input = parseBody(rebookBookingSchema, req.body);
+    const booking = await bookingService.rebookBooking({
+      authUser: req.auth.user,
+      authProfile: req.auth.profile,
+      sourceBookingId: req.params.id,
+      availabilitySlotId: input.availability_slot_id,
+    });
+
+    return sendData(res, booking, 201);
+  },
+
   async transitionBooking(req, res) {
     if (!uuid.safeParse(req.params.id).success) {
-      throw new HttpError(400, "INVALID_ID", "ID booking tidak valid.");
+      throw new HttpError(400, "INVALID_ID", "ID permintaan konseling tidak valid.");
     }
 
     const input = parseBody(bookingTransitionSchema, req.body);
@@ -87,7 +104,7 @@ export const bookingController = {
 
   async getConsentSummary(req, res) {
     if (!uuid.safeParse(req.params.id).success) {
-      throw new HttpError(400, "INVALID_ID", "ID booking tidak valid.");
+      throw new HttpError(400, "INVALID_ID", "ID permintaan konseling tidak valid.");
     }
 
     const summary = await bookingService.getConsentSummary({
