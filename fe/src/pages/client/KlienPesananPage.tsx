@@ -263,14 +263,23 @@ export default function KlienPesananPage() {
     setMissing((m) => m.filter((x) => x !== key));
   };
 
-  // "Masalah yang ingin dibahas" hanya boleh satu pilihan (Google Form LMI):
-  // satu topik dari daftar, atau "Yang lain" dengan isian teks.
-  const chooseTopic = (t: string) => {
-    setForm((prev) => ({ ...prev, topics: [t], otherOn: false, other: "" }));
+  // "Masalah yang ingin dibahas" boleh lebih dari satu: topik dari daftar
+  // dan/atau "Yang lain" dengan isian teks. Urutan mengikuti daftar opsi.
+  const toggleTopic = (t: string) => {
+    setForm((prev) => ({
+      ...prev,
+      topics: prev.topics.includes(t)
+        ? prev.topics.filter((x) => x !== t)
+        : TOPICS.filter((x) => x === t || prev.topics.includes(x)),
+    }));
     setMissing((m) => m.filter((x) => x !== "topics"));
   };
-  const chooseOtherTopic = () => {
-    setForm((prev) => ({ ...prev, topics: [], otherOn: true }));
+  const toggleOtherTopic = () => {
+    setForm((prev) => ({
+      ...prev,
+      otherOn: !prev.otherOn,
+      other: prev.otherOn ? "" : prev.other,
+    }));
     setMissing((m) => m.filter((x) => x !== "topics"));
   };
 
@@ -926,26 +935,26 @@ export default function KlienPesananPage() {
               <h3 className="text-base font-bold">
                 Masalah apa yang ingin Anda bahas dalam konseling ini?
               </h3>
-              <p className="mt-1 text-xs text-gray-500">Pilih satu.</p>
+              <p className="mt-1 text-xs text-gray-500">
+                Boleh pilih lebih dari satu.
+              </p>
               <div className="mt-3">
                 <div
-                  role="radiogroup"
+                  role="group"
                   aria-label="Masalah yang ingin dibahas"
                   className="grid gap-2 sm:grid-cols-2"
                 >
                   {[...TOPICS, null].map((t) => {
                     const selected =
-                      t === null
-                        ? form.otherOn
-                        : form.topics[0] === t && !form.otherOn;
+                      t === null ? form.otherOn : form.topics.includes(t);
                     return (
                       <button
                         key={t ?? "other"}
                         type="button"
-                        role="radio"
+                        role="checkbox"
                         aria-checked={selected}
                         onClick={() =>
-                          t === null ? chooseOtherTopic() : chooseTopic(t)
+                          t === null ? toggleOtherTopic() : toggleTopic(t)
                         }
                         className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition ${
                           selected
@@ -954,12 +963,27 @@ export default function KlienPesananPage() {
                         }`}
                       >
                         <span
-                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
-                            selected ? "border-primary" : "border-gray-300"
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 ${
+                            selected
+                              ? "border-primary bg-primary text-white"
+                              : "border-gray-300"
                           }`}
                         >
                           {selected && (
-                            <span className="h-2 w-2 rounded-full bg-primary" />
+                            <svg
+                              viewBox="0 0 12 12"
+                              aria-hidden="true"
+                              className="h-2.5 w-2.5"
+                            >
+                              <path
+                                d="M2.5 6.5l2.5 2.5 4.5-5"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
                           )}
                         </span>
                         {t ?? "Yang lain…"}
@@ -979,7 +1003,8 @@ export default function KlienPesananPage() {
                 )}
                 {missing.includes("topics") && (
                   <ErrorText>
-                    Pilih satu masalah, atau isi "Yang lain".
+                    Pilih minimal satu masalah. Jika "Yang lain" dicentang,
+                    isiannya wajib diisi.
                   </ErrorText>
                 )}
               </div>
