@@ -8,9 +8,6 @@ export const START = SERVICE_START_MINUTES;
 export const END = SERVICE_END_MINUTES;
 export const SESSION = 60;
 export const LAST_START = END - SESSION;
-export const SNAP = 15;
-export const PX = 1.2;
-export const H = (END - START) * PX;
 
 export const MONTHS = [
   "Januari",
@@ -43,9 +40,6 @@ export const WEEKEND_MESSAGE =
 export const pad = (value: number) => String(value).padStart(2, "0");
 export const fmt = (minutes: number) =>
   `${pad(Math.floor(minutes / 60))}.${pad(minutes % 60)}`;
-export const yOf = (minutes: number) => (minutes - START) * PX;
-export const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, value));
 export const startOfDay = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate());
 export const addDays = (date: Date, amount: number) =>

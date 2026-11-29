@@ -70,7 +70,7 @@ export function formatIndonesianTimeWindow(startsAt, endsAt, timeZone = OPERATIO
 
   const pad = (n) => String(n).padStart(2, "0");
 
-  let startStr = "";
+  let startStr;
   let endStr = "";
   try {
     const timeFormatter = new Intl.DateTimeFormat("id-ID", {

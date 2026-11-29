@@ -1,5 +1,5 @@
 import { env } from "../config/env.js";
-import { getSupabaseAdminClient, isSupabaseConfigured } from "../config/supabase.js";
+import { getSupabaseAdminClient } from "../config/supabase.js";
 import { fonnteService, normalizePhoneNumber } from "../services/fonnte.service.js";
 import { decryptInvitationToken } from "../services/tokenEncryption.service.js";
 import { calculateRetryDelayMs } from "../services/whatsappOutbox.service.js";
@@ -153,8 +153,8 @@ export async function processOutboxJob({
 
   // Step 1: Resolve recipient identity, phone number, and authorization
   const isConsentInvitation = ["consent_invitation", "consent_reminder"].includes(job.message_type);
-  let recipientName = "Peserta Konseling";
-  let targetPhone = "";
+  let recipientName;
+  let targetPhone;
 
   if (job.recipient_user_id) {
     const { data: profile, error: profileError } = await supa
@@ -235,7 +235,7 @@ export async function processOutboxJob({
   }
 
   // Step 2: Render message template
-  let message = "";
+  let message;
   try {
     const vars = {
       ...(job.payload || {}),
@@ -341,7 +341,7 @@ export async function processOutboxJob({
             });
             const appBase = env.appBaseUrl || "http://localhost:5173";
             vars.invitation_link = `${appBase.replace(/\/$/, "")}/consent/invite?token=${rawToken}`;
-          } catch (decryptErr) {
+          } catch {
             console.error("Token decryption failed for invitation:", invitationId);
           }
         }

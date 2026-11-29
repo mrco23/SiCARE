@@ -1,9 +1,16 @@
-import { getSupabaseAdminClient, isSupabaseConfigured } from "../config/supabase.js";
+import { getSupabaseAdminClient } from "../config/supabase.js";
 import { autoCompleteSessions, markExpiredBookings, markMissedSessions } from "../services/missedSession.service.js";
 import {
   cancelObsoleteReminders,
   enqueueSessionReminders,
 } from "../services/whatsappOutbox.service.js";
+
+async function loadNameMap(supa, table, idColumn, nameColumn, ids) {
+  const uniqueIds = [...new Set(ids.filter(Boolean))];
+  if (uniqueIds.length === 0) return new Map();
+  const { data } = await supa.from(table).select(`${idColumn},${nameColumn}`).in(idColumn, uniqueIds);
+  return new Map((data ?? []).map((row) => [row[idColumn], row[nameColumn]]));
+}
 
 /**
  * Scans upcoming scheduled counseling sessions and enqueues H-1 and Day-of reminders.
@@ -36,6 +43,14 @@ export async function scanUpcomingSessionsAndEnqueueReminders(options = {}) {
   let totalEnqueued = 0;
   let totalCleaned = 0;
 
+  const confirmedBookings = sessions
+    .map((session) => session.bookings)
+    .filter((booking) => booking?.status === "confirmed");
+  const [clientNames, counselorNames] = await Promise.all([
+    loadNameMap(supa, "profiles", "id", "full_name", confirmedBookings.map((b) => b.client_id)),
+    loadNameMap(supa, "counselor_profiles", "profile_id", "public_name", confirmedBookings.map((b) => b.counselor_id)),
+  ]);
+
   for (const session of sessions) {
     const booking = session.bookings;
     if (!booking) continue;
@@ -47,19 +62,6 @@ export async function scanUpcomingSessionsAndEnqueueReminders(options = {}) {
       continue;
     }
 
-    // Load profile names for friendly notification
-    const { data: clientProf } = await supa
-      .from("profiles")
-      .select("full_name")
-      .eq("id", booking.client_id)
-      .maybeSingle();
-
-    const { data: counselorProf } = await supa
-      .from("counselor_profiles")
-      .select("public_name")
-      .eq("profile_id", booking.counselor_id)
-      .maybeSingle();
-
     const result = await enqueueSessionReminders({
       supabaseClient: supa,
       booking: {
@@ -70,8 +72,8 @@ export async function scanUpcomingSessionsAndEnqueueReminders(options = {}) {
         ends_at: session.ends_at || booking.ends_at,
       },
       room: session.room,
-      clientName: clientProf?.full_name || "Klien",
-      counselorName: counselorProf?.public_name || "Konselor",
+      clientName: clientNames.get(booking.client_id) || "Klien",
+      counselorName: counselorNames.get(booking.counselor_id) || "Konselor",
     });
 
     totalEnqueued += result.enqueued;

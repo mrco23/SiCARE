@@ -6,9 +6,9 @@ const migrationUrl = new URL("../../../supabase/migrations/20261029100000_sicare
 const adminRoutesUrl = new URL("../../src/routes/admin.routes.js", import.meta.url);
 const domainRoutesUrl = new URL("../../src/routes/domain.routes.js", import.meta.url);
 const adminPageUrl = new URL("../../../fe/src/pages/admin/AdminPengaturanPage.tsx", import.meta.url);
-const adminApiUrl = new URL("../../../fe/src/lib/adminApi.ts", import.meta.url);
+const adminApiUrl = new URL("../../../fe/src/features/admin/api/adminApi.ts", import.meta.url);
 const homePageUrl = new URL("../../../fe/src/pages/public/HomePage.tsx", import.meta.url);
-const publicApiUrl = new URL("../../../fe/src/lib/publicApi.ts", import.meta.url);
+const publicApiUrl = new URL("../../../fe/src/features/public/api/publicApi.ts", import.meta.url);
 
 test("hero motivation migration stores a single sentence without created_by or paragraph fields", async () => {
   const sql = await readFile(migrationUrl, "utf8");

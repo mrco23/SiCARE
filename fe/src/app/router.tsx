@@ -2,7 +2,7 @@ import { Suspense, type ComponentType, type LazyExoticComponent } from "react";
 import { lazyPage } from "../lib/lazyPage";
 import { PageErrorBoundary } from "../components/shared/PageErrorBoundary";
 import { Navigate, Routes, Route } from "react-router-dom";
-import { GuestOnlyRoute, ProtectedRoute } from "../features/auth/RouteGuards";
+import { AuthLoadingScreen, GuestOnlyRoute, ProtectedRoute } from "../features/auth/RouteGuards";
 
 /* Auth */
 import Login from "../pages/auth/Login";
@@ -11,10 +11,10 @@ const AuthConfirmedPage = lazyPage(() => import("../pages/auth/AuthConfirmedPage
 const ResetPasswordPage = lazyPage(() => import("../pages/auth/ResetPasswordPage"));
 
 /* Layouts */
-import KonselorLayout from "../layouts/KonselorLayout";
-import AdminLayout from "../layouts/AdminLayout";
-import KlienLayout from "../layouts/KlienLayout";
-import KepalaLMILayout from "../layouts/KepalaLMILayout";
+const KonselorLayout = lazyPage(() => import("../layouts/KonselorLayout"));
+const AdminLayout = lazyPage(() => import("../layouts/AdminLayout"));
+const KlienLayout = lazyPage(() => import("../layouts/KlienLayout"));
+const KepalaLMILayout = lazyPage(() => import("../layouts/KepalaLMILayout"));
 
 /* Client */
 const KlienBerandaPage = lazyPage(() => import("../pages/client/KlienBerandaPage"));
@@ -85,6 +85,16 @@ function page(Component: LazyExoticComponent<ComponentType>) {
   );
 }
 
+function roleLayout(Layout: LazyExoticComponent<ComponentType>) {
+  return (
+    <PageErrorBoundary>
+      <Suspense fallback={<AuthLoadingScreen />}>
+        <Layout />
+      </Suspense>
+    </PageErrorBoundary>
+  );
+}
+
 export default function AppRouter() {
   return (
     <Routes>
@@ -104,7 +114,7 @@ export default function AppRouter() {
       <Route path="/auth/reset-password" element={page(ResetPasswordPage)} />
       <Route path="/consent/invite" element={page(GuestConsentPage)} />
 
-      <Route path="/klien" element={<ProtectedRoute allowedRoles={["client"]}><KlienLayout /></ProtectedRoute>}>
+      <Route path="/klien" element={<ProtectedRoute allowedRoles={["client"]}>{roleLayout(KlienLayout)}</ProtectedRoute>}>
         <Route index element={page(KlienBerandaPage)} />
         <Route path="permintaan" element={page(KlienPesananPage)} />
         {/* Alamat lama tetap diarahkan ke halaman baru (tautan/bookmark lama). */}
@@ -115,7 +125,7 @@ export default function AppRouter() {
         <Route path="pengaturan" element={page(KlienPengaturanPage)} />
       </Route>
 
-      <Route path="/konselor" element={<ProtectedRoute allowedRoles={["counselor"]}><KonselorLayout /></ProtectedRoute>}>
+      <Route path="/konselor" element={<ProtectedRoute allowedRoles={["counselor"]}>{roleLayout(KonselorLayout)}</ProtectedRoute>}>
         <Route index element={page(KonselorBerandaPage)} />
         <Route path="aktivitas" element={page(KonselorAktivitasPage)} />
         <Route path="permintaan" element={page(KonselorPermintaanPage)} />
@@ -125,7 +135,7 @@ export default function AppRouter() {
         <Route path="pengaturan" element={page(KonselorPengaturanPage)} />
       </Route>
 
-      <Route path="/admin" element={<ProtectedRoute allowedRoles={["admin"]}><AdminLayout /></ProtectedRoute>}>
+      <Route path="/admin" element={<ProtectedRoute allowedRoles={["admin"]}>{roleLayout(AdminLayout)}</ProtectedRoute>}>
         <Route index element={page(AdminBerandaPage)} />
         <Route path="aktivitas" element={page(AdminActivityPage)} />
         <Route path="akun" element={page(AdminAkunPage)} />
@@ -136,7 +146,7 @@ export default function AppRouter() {
         <Route path="pengaturan" element={page(AdminPengaturanPage)} />
       </Route>
 
-      <Route path="/kepala-lmi" element={<ProtectedRoute allowedRoles={["head_lmi"]}><KepalaLMILayout /></ProtectedRoute>}>
+      <Route path="/kepala-lmi" element={<ProtectedRoute allowedRoles={["head_lmi"]}>{roleLayout(KepalaLMILayout)}</ProtectedRoute>}>
         <Route index element={page(KepalaLMIBerandaPage)} />
         <Route path="laporan" element={page(KepalaLMILaporanPage)} />
         <Route path="feedback" element={page(KepalaLMIFeedbackPage)} />

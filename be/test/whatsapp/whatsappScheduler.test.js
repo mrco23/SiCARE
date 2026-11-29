@@ -31,6 +31,7 @@ test("scanUpcomingSessionsAndEnqueueReminders generates H-1 and Day-of reminders
   ];
 
   const enqueuedRows = [];
+  const profileLookups = [];
   const mockClient = {
     from(table) {
       if (table === "counseling_sessions") {
@@ -58,10 +59,9 @@ test("scanUpcomingSessionsAndEnqueueReminders generates H-1 and Day-of reminders
         return {
           select() {
             return {
-              eq() {
-                return {
-                  maybeSingle: async () => ({ data: { full_name: "Mahasiswa A" }, error: null }),
-                };
+              in: async (column, ids) => {
+                profileLookups.push({ table, column, ids });
+                return { data: [{ id: "client-1", full_name: "Mahasiswa A" }], error: null };
               },
             };
           },
@@ -71,10 +71,9 @@ test("scanUpcomingSessionsAndEnqueueReminders generates H-1 and Day-of reminders
         return {
           select() {
             return {
-              eq() {
-                return {
-                  maybeSingle: async () => ({ data: { public_name: "Konselor B" }, error: null }),
-                };
+              in: async (column, ids) => {
+                profileLookups.push({ table, column, ids });
+                return { data: [{ profile_id: "counselor-1", public_name: "Konselor B" }], error: null };
               },
             };
           },
@@ -117,6 +116,17 @@ test("scanUpcomingSessionsAndEnqueueReminders generates H-1 and Day-of reminders
   const dayOfRows = enqueuedRows.filter((r) => r.message_type === "reminder_day_of");
   assert.equal(h1Rows.length, 2);
   assert.equal(dayOfRows.length, 2);
+
+  assert.deepEqual(profileLookups, [
+    { table: "profiles", column: "id", ids: ["client-1"] },
+    { table: "counselor_profiles", column: "profile_id", ids: ["counselor-1"] },
+  ]);
+  for (const row of enqueuedRows) {
+    assert.deepEqual(
+      [row.payload.recipient_name, row.payload.partner_name].sort(),
+      ["Konselor B", "Mahasiswa A"],
+    );
+  }
 });
 
 test("scanUpcomingSessionsAndEnqueueReminders cancels obsolete reminders for cancelled bookings", async () => {

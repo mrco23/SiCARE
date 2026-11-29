@@ -399,7 +399,7 @@ export async function createConsentInvitation({
       auth_tag: enc.tag,
       key_version: enc.keyVersion,
     });
-  } catch (encErr) {
+  } catch {
     // If table is omitted in simple unit mock tests, preserve execution
   }
 

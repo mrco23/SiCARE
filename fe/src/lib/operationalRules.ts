@@ -25,11 +25,6 @@ export function isClosedWeekday(day: number): boolean {
   return !IS_DEVELOPMENT && (day === 0 || day === 6);
 }
 
-/** Nama hari layanan, urut Senin lebih dulu. Sabtu & Minggu ikut hanya di development. */
-export const SERVICE_DAY_NAMES: readonly string[] = IS_DEVELOPMENT
-  ? ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
-  : ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"];
-
 const DAY_NAMES_BY_JS_DAY = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 /** Nama hari layanan untuk Date.getDay(), atau null bila hari itu tidak melayani konseling. */

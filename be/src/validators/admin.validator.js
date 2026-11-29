@@ -1,7 +1,6 @@
 import { z } from "zod";
-import { campusEmailSchema, indonesianPhoneSchema, strongPasswordSchema } from "./shared.validator.js";
+import { campusEmailSchema, strongPasswordSchema } from "./shared.validator.js";
 
-const uuid = z.string().uuid();
 export const roles = ["client", "counselor", "admin", "head_lmi"];
 export const adminManageableRoles = ["counselor", "head_lmi"];
 

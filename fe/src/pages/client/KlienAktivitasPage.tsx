@@ -316,10 +316,11 @@ export default function KlienAktivitasPage() {
 
       const consentMap = new Map<string, InformedConsentDto>();
       const activeBookingIds = [
-        ...new Set([
-          ...sessionRows.map((s) => s.booking_id),
-          ...bookingRows.map((b) => b.id),
-        ]),
+        ...new Set(
+          sessionRows
+            .filter((s) => s.status === "scheduled" || s.status === "ongoing")
+            .map((s) => s.booking_id),
+        ),
       ];
 
       await Promise.all(

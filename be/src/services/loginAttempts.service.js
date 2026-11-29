@@ -46,7 +46,7 @@ export async function assertLoginNotLocked(key, { client = getSupabaseAdminClien
  * 30 menit dan fungsi melempar 429 LOGIN_LOCKED.
  */
 export async function recordLoginFailure(key, { client = getSupabaseAdminClient(), now = new Date() } = {}) {
-  let lockedNow = false;
+  let lockedNow;
   try {
     const row = await readRow(client, key);
     const windowMs = LOGIN_LOCK_MINUTES * 60 * 1000;
