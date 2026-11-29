@@ -3318,3 +3318,27 @@ Menyusun Architectural Decision Record (ADR) dan dokumen evaluasi mendalam (*Spi
   - Tes: `whatsappScheduler.test.js` menyesuaikan mock ke `.in()` dan memeriksa nama di payload; `heroMotivations.test.js` membaca definisi API dari `features/admin/api/adminApi.ts` dan `features/public/api/publicApi.ts`.
 - **Pemeriksaan:** `be: npm run check` **PASS**, `npm test` **393/394** (kegagalan baseline `heroMotivations.test.js` `type="text"` di `AdminPengaturanPage.tsx`, sudah ada di HEAD), `eslint src` 1 error baseline (`tokenEncryption.service.js:209`), `npm run typecheck` 2 error baseline di `education.service.js` (tipe database usang). `fe: npm run lint`, `npm run build` **PASS** (entry 545 KB → 502 KB). Preview lokal: `/konselor` tanpa sesi diarahkan ke `/login`, modul router dan RouteGuards termuat. Uji dengan login asli **NOT RUN**.
 - **Lanjutan yang disarankan:** endpoint batch status consent atau filter server untuk `allBookings`/`allSessions`; pemecahan `consent.service.js`; komponen Sidebar/BottomNav bersama untuk layout peran.
+
+## 2026-11-29 — Perbaikan TTD consent kelompok dari undangan (tamu) gagal
+
+- **Laporan:** pengujian lokal tanda tangan informed consent kelompok lewat tautan undangan error (teks error persisnya belum diberikan; diagnosis dari kode dan skema).
+- **Temuan:** `signInformedConsent` memakai `authUser.id` sebagai `signer_user_id` dan `actor_user_id`. Untuk sesi tamu, `authUser.id` adalah id `booking_participants`, bukan profil, padahal kedua kolom berkunci asing ke `public.profiles(id)`. Update finalisasi consent gagal dengan pelanggaran foreign key (`Gagal memfinalisasi dokumen persetujuan di database: ...`), setelah tanda tangan dan PDF sudah terunggah ke storage. Audit `identity_updated` tamu juga memakai id yang sama (gagal diam-diam).
+- **Perubahan (`be/src/services/consent.service.js`):** helper `resolveProfileActorId` memetakan id peserta tamu ke `booking_participants.user_id` (bila tamu tertaut akun) atau `null`; dipakai di `signInformedConsent` dan `updateDraftConsentIdentity`. `actor_type` audit menjadi `guest` untuk sesi tamu.
+- **Tes:** `test/consent/groupConsent.test.js` tes 10 kini memastikan `signer_user_id` tamu bukan id peserta (gagal tanpa perbaikan, lulus dengan perbaikan).
+- **Pemeriksaan:** `be: npm run check` **PASS**; `npm test` **393/394** (kegagalan baseline `heroMotivations.test.js`). Uji end-to-end dengan Supabase lokal dan tautan undangan asli **NOT RUN**.
+- **Catatan:** berkas tanda tangan/PDF yang terunggah pada percobaan gagal sebelumnya tertinggal di storage (path per `attemptId`, tidak berbahaya). Bila error yang dialami berbeda (mis. `CONSENT_SIGN_TOO_EARLY`: consent baru bisa ditandatangani 15 menit sebelum sesi), kirim teks errornya.
+
+## 2026-11-29 — CORS credentials untuk sesi tamu consent (lokal)
+
+- **Laporan:** halaman undangan consent di lokal gagal memuat `GET /consents/guest/me`: `Access-Control-Allow-Credentials` kosong padahal FE memakai `credentials: "include"` (`consentApi.ts`).
+- **Temuan:** (1) `cors()` di `be/app.js` tidak mengaktifkan `credentials`, jadi semua endpoint tamu (claim, me, identity, sign, document) diblokir browser. (2) `X-Guest-Token` (dikirim FE) belum ada di `allowedHeaders`, jadi preflight penandatanganan juga gagal. (3) FE lokal memakai `http://127.0.0.1:3000` dari origin `http://localhost:5173`: beda situs, sehingga cookie `sicare_guest_token` (SameSite=Lax) tidak terkirim pada pemuatan ulang halaman tanpa token di URL.
+- **Perubahan:** `be/app.js`: `credentials: true` (origin tetap dibatasi `FRONTEND_ORIGINS`, bukan wildcard) dan `X-Guest-Token`, `X-Guest-Capability-Token` pada `allowedHeaders`. `VITE_API_BASE_URL` contoh/lokal, fallback `fe/src/services/api/apiClient.ts`, dan README memakai `http://localhost:3000/api/v1`. Tes baru di `be/test/platform/health.test.js` (preflight, respons nyata, origin tidak tepercaya).
+- **Pemeriksaan:** `be: npm run check` **PASS**; `npm test` **394/395** (kegagalan baseline `heroMotivations.test.js`). Uji browser dengan tautan undangan asli **NOT RUN**.
+- **Tindakan lokal:** restart backend dan dev server FE (env Vite hanya dibaca saat start). Buka tautan undangan baru dari `http://localhost:5173`; token di URL sudah dihapus dari riwayat setelah dipakai, tautan yang sama bisa mengembalikan `INVITATION_ALREADY_USED` kecuali sudah ditandatangani.
+
+## 2026-11-29 — Tombol "Kenali Lebih Lanjut" konselor di beranda tidak berfungsi di mobile
+
+- **Laporan:** di mode mobile, tombol "Kenali Lebih Lanjut" pada kartu konselor `HomePage` tidak membuka halaman profil konselor.
+- **Temuan:** overlay detail kartu hanya aktif lewat `group-hover` atau `group-focus`. Di perangkat sentuh varian `hover` Tailwind 4 tidak berlaku (`@media (hover: hover)`), jadi overlay hanya terbuka karena kartu (`tabIndex=0`) mendapat fokus. Saat tombol ditekan, fokus pindah dari `article` ke `<a>`, `group-focus` lepas, overlay kembali `pointer-events-none`/`opacity-0`, dan klik jatuh ke kartu, bukan ke tautan.
+- **Perubahan (`fe/src/pages/public/HomePage.tsx`):** `group-focus:` pada overlay diganti `group-focus-within:` sehingga overlay tetap aktif selama fokus ada di kartu atau di dalamnya. Tampilan desktop (hover) tidak berubah.
+- **Pemeriksaan:** browser pane, viewport mobile 375×812 (`hover: none`): tap kartu menampilkan overlay, tap "Kenali Lebih Lanjut" membuka `/profil-konselor?konselor=<profile_id>` **PASS**. Uji di perangkat iOS/Android asli **NOT RUN**.

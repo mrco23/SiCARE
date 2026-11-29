@@ -73,6 +73,33 @@ test("preflight OPTIONS /api/v1/counselor/history returns X-Counselor-History-Gr
   assert.equal(resUntrusted.status, 403);
 });
 
+test("guest consent endpoints allow credentialed CORS and the guest token header for allowed origins only", async () => {
+  const allowedOrigin = "http://localhost:5173";
+  const preflight = await fetch(`${baseUrl}/api/v1/consents/guest/me/sign`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: allowedOrigin,
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type,x-guest-token",
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-credentials"), "true");
+  assert.equal(preflight.headers.get("access-control-allow-origin"), allowedOrigin);
+  assert.match(preflight.headers.get("access-control-allow-headers") ?? "", /x-guest-token/i);
+
+  // Respons sebenarnya juga harus membawa Allow-Credentials (error CORS di browser sebelumnya).
+  const actual = await fetch(`${baseUrl}/api/v1/consents/guest/me`, { headers: { Origin: allowedOrigin } });
+  assert.equal(actual.status, 401);
+  assert.equal(actual.headers.get("access-control-allow-credentials"), "true");
+
+  const untrusted = await fetch(`${baseUrl}/api/v1/consents/guest/me`, {
+    headers: { Origin: "https://untrusted.example" },
+  });
+  assert.equal(untrusted.status, 403);
+  assert.equal(untrusted.headers.get("access-control-allow-credentials"), null);
+});
+
 test("protected profile endpoint requires a bearer token", async () => {
   const response = await fetch(`${baseUrl}/api/v1/profile`);
   const body = await response.json();

@@ -34,7 +34,18 @@ app.use(
       callback(error);
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id", "X-Counselor-History-Grant"],
+    // Cookie sesi tamu consent (sicare_guest_token) dikirim FE dengan credentials "include",
+    // sehingga browser mensyaratkan Access-Control-Allow-Credentials: true. Origin tetap
+    // dibatasi ke daftar FRONTEND_ORIGINS (bukan wildcard).
+    credentials: true,
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Request-Id",
+      "X-Counselor-History-Grant",
+      "X-Guest-Token",
+      "X-Guest-Capability-Token",
+    ],
     maxAge: 600,
   })
 );

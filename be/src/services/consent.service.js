@@ -92,6 +92,23 @@ function templateForVersion(version) {
 }
 
 /**
+ * Id profil yang valid untuk kolom berkunci asing ke public.profiles (signer_user_id,
+ * actor_user_id). Sesi tamu memakai id peserta sebagai `authUser.id`; id itu dipetakan ke
+ * akun tertaut peserta, atau null bila tamu tidak punya akun.
+ *
+ * @param {any} consent consent dengan relasi booking_participants
+ * @param {{ id?: string | null }} authUser
+ * @returns {string | null}
+ */
+function resolveProfileActorId(consent, authUser) {
+  if (!authUser?.id) return null;
+  if (authUser.id === consent?.booking_participant_id) {
+    return consent.booking_participants?.user_id || consent.signer_user_id || null;
+  }
+  return authUser.id;
+}
+
+/**
  * Records an append-only audit event in public.consent_audit_logs.
  *
  * @param {object} params
@@ -872,8 +889,8 @@ export async function updateDraftConsentIdentity({
     consentId,
     participantId: consent.booking_participant_id,
     bookingId: consent.booking_id,
-    actorUserId: authUser.id,
-    actorType: "user",
+    actorUserId: resolveProfileActorId(consent, authUser),
+    actorType: authUser.id === consent.booking_participant_id ? "guest" : "user",
     eventType: "identity_updated",
     metadata: { fields_updated: Object.keys(identityData) },
   });
@@ -1074,7 +1091,9 @@ export async function signInformedConsent({
   }
 
   // 10. Finalize consent record in PostgreSQL database
-  const signerId = authUser.id;
+  // `signer_user_id` dan `actor_user_id` merujuk ke public.profiles(id). Untuk tamu, authUser.id
+  // adalah id peserta (bukan profil), sehingga dipetakan ke akun tertaut peserta atau null.
+  const signerId = resolveProfileActorId(consent, authUser);
   const updatePayload = {
     status: "signed",
     signed_at: signingDate.toISOString(),
@@ -1126,7 +1145,7 @@ export async function signInformedConsent({
     participantId: consent.booking_participant_id,
     bookingId: consent.booking_id,
     actorUserId: signerId,
-    actorType: "user",
+    actorType: authRole === "guest" ? "guest" : "user",
     eventType: "consent_signed",
     metadata: {
       template_version: consent.consent_statement_version,

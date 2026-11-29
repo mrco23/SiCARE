@@ -46,7 +46,7 @@ SiCARE adalah aplikasi layanan konseling berbasis web untuk LMI Unika De La Sall
    ```
 
    - `be/.env`: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `CONSENT_ENCRYPTION_KEY`, `APP_BASE_URL`, dan variabel Fonnte/WhatsApp bila diperlukan.
-   - `fe/.env`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, dan `VITE_API_BASE_URL` (harus menyertakan `/api/v1`, misalnya `http://127.0.0.1:3000/api/v1`).
+   - `fe/.env`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, dan `VITE_API_BASE_URL` (harus menyertakan `/api/v1`, misalnya `http://localhost:3000/api/v1`; gunakan `localhost`, bukan `127.0.0.1`, agar cookie sesi tamu consent satu situs dengan FE di `localhost:5173`).
    - Samakan `APP_ENV` (backend) dan `VITE_APP_ENV` (frontend).
 
    > Secret/service-role key hanya boleh berada di environment backend. Jangan pernah memasukkannya ke variabel `VITE_*` dan jangan commit file `.env`.
