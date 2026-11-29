@@ -38,5 +38,6 @@ router.get("/history", authenticate, allowRoles("counselor"), asyncHandler(couns
 
 router.put("/sessions/:sessionId/notes", authenticate, allowRoles("counselor"), asyncHandler(counselorSessionReportController.saveNotes));
 router.get("/sessions/:sessionId/report", authenticate, allowRoles("counselor"), asyncHandler(counselorSessionReportController.getReport));
+router.get("/sessions/:sessionId/report/pdf", authenticate, allowRoles("counselor"), asyncHandler(counselorSessionReportController.downloadReportPdf));
 
 export default router;

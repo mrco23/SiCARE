@@ -183,6 +183,25 @@ export const counselorApi = {
     );
   },
 
+  /** Berkas PDF laporan sesi yang disusun server, untuk diunduh langsung. */
+  downloadSessionReportPdf(
+    sessionId: string,
+    participantId: string | null,
+    grantToken: string,
+  ): Promise<Blob> {
+    return apiRequest<Blob>(
+      `/counselor/sessions/${encodeURIComponent(sessionId)}/report/pdf${buildQueryString({
+        participant_id: participantId ?? undefined,
+      })}`,
+      {
+        auth: true,
+        headers: { "x-counselor-history-grant": grantToken },
+        responseType: "blob",
+        timeoutMs: 30_000,
+      },
+    );
+  },
+
   getHistory(grantToken?: string): Promise<CounselorHistoryResponseDto> {
     return apiRequest<CounselorHistoryResponseDto>("/counselor/history", {
       auth: true,

@@ -57,12 +57,116 @@ import type {
   SessionListItemDto,
 } from "../../types/api";
 
+/**
+ * Status tampilan satu slot di kalender konselor.
+ * - open: kosong; requested/scheduled/ongoing: biru (masih berjalan);
+ * - completed: ungu (sudah ditutup, termasuk yang selesai lebih awal);
+ * - missed: amber; cancelled: merah (booking/sesi dibatalkan, jam terbuka kembali bila belum lewat).
+ */
+type SlotState =
+  | "open"
+  | "requested"
+  | "scheduled"
+  | "ongoing"
+  | "completed"
+  | "missed"
+  | "cancelled";
+
+const SLOT_TONES: Record<
+  SlotState,
+  { card: string; cardSoft: string; bar: string; text: string; dot: string; dotSel: string }
+> = {
+  open: {
+    card: "border-emerald-200 bg-emerald-50 text-emerald-900",
+    cardSoft: "border-emerald-200 bg-emerald-50/60",
+    bar: "bg-[#064E3B]",
+    text: "text-emerald-800",
+    dot: "bg-emerald-600",
+    dotSel: "bg-emerald-200",
+  },
+  requested: {
+    card: "border-blue-200 bg-blue-50 text-blue-900",
+    cardSoft: "border-blue-200 bg-blue-50/60",
+    bar: "bg-blue-600",
+    text: "text-blue-800",
+    dot: "bg-blue-600",
+    dotSel: "bg-blue-200",
+  },
+  scheduled: {
+    card: "border-blue-200 bg-blue-50 text-blue-900",
+    cardSoft: "border-blue-200 bg-blue-50/60",
+    bar: "bg-blue-600",
+    text: "text-blue-800",
+    dot: "bg-blue-600",
+    dotSel: "bg-blue-200",
+  },
+  ongoing: {
+    card: "border-blue-200 bg-blue-50 text-blue-900",
+    cardSoft: "border-blue-200 bg-blue-50/60",
+    bar: "bg-blue-600",
+    text: "text-blue-800",
+    dot: "bg-blue-600",
+    dotSel: "bg-blue-200",
+  },
+  completed: {
+    card: "border-violet-200 bg-violet-50 text-violet-900",
+    cardSoft: "border-violet-200 bg-violet-50/60",
+    bar: "bg-violet-600",
+    text: "text-violet-800",
+    dot: "bg-violet-600",
+    dotSel: "bg-violet-200",
+  },
+  missed: {
+    card: "border-amber-200 bg-amber-50 text-amber-900",
+    cardSoft: "border-amber-200 bg-amber-50/60",
+    bar: "bg-amber-500",
+    text: "text-amber-800",
+    dot: "bg-amber-500",
+    dotSel: "bg-amber-200",
+  },
+  cancelled: {
+    card: "border-red-200 bg-red-50 text-red-900",
+    cardSoft: "border-red-200 bg-red-50/60",
+    bar: "bg-red-600",
+    text: "text-red-800",
+    dot: "bg-red-600",
+    dotSel: "bg-red-200",
+  },
+};
+
+const PAST_OPEN_TONE = {
+  card: "border-gray-200 bg-gray-100 text-gray-500",
+  bar: "bg-gray-300",
+};
+
+function slotStatusText(s: CalendarSlotItem): string {
+  switch (s.state) {
+    case "requested":
+      return s.bookingStatus === "reschedule_requested"
+        ? "Menunggu jadwal pengganti"
+        : "Diminta";
+    case "scheduled":
+      return "Terkonfirmasi";
+    case "ongoing":
+      return "Sedang berlangsung";
+    case "completed":
+      return "Selesai";
+    case "missed":
+      return "Terlewat";
+    case "cancelled":
+      return "Dibatalkan";
+    default:
+      return "Kosong";
+  }
+}
+
 type CalendarSlotItem = {
   id: string;
   dateKey: string;
   start: number;
   end: number;
   isBooked: boolean;
+  state: SlotState;
   academicPeriodId: string | null;
   clientLabel?: string;
   bookingStatus?: string;
@@ -82,6 +186,7 @@ type SlotEditorModalState = {
   bookingId?: string;
   sessionId?: string;
   sessionStatus?: string;
+  state?: SlotState;
 };
 
 function buildSlotIsoPayload(
@@ -238,12 +343,16 @@ export default function KonselorJadwalPage() {
   // Map published slots into calendar items grouped by YYYY-MM-DD
   const slotsByDate = useMemo(() => {
     const activeBookingBySlot = new Map<string, BookingRecordBaseDto>();
+    // Booking batal terakhir per slot: dipakai untuk menandai slot merah bila tidak ada booking aktif.
+    const cancelledBookingBySlot = new Map<string, BookingRecordBaseDto>();
     for (const b of bookings) {
-      if (
-        b.availability_slot_id &&
-        b.status !== "cancelled" &&
-        b.status !== "rejected"
-      ) {
+      if (!b.availability_slot_id) continue;
+      if (b.status === "cancelled") {
+        const prev = cancelledBookingBySlot.get(b.availability_slot_id);
+        if (!prev || b.updated_at > prev.updated_at) {
+          cancelledBookingBySlot.set(b.availability_slot_id, b);
+        }
+      } else if (b.status !== "rejected") {
         activeBookingBySlot.set(b.availability_slot_id, b);
       }
     }
@@ -273,19 +382,42 @@ export default function KonselorJadwalPage() {
       const linkedSession = linkedBooking
         ? sessionByBooking.get(linkedBooking.id)
         : undefined;
+      const isBooked = Boolean(slot.status === "blocked" || linkedBooking);
+      const cancelledBooking = isBooked
+        ? undefined
+        : cancelledBookingBySlot.get(slot.id);
+
+      let state: SlotState = "open";
+      if (linkedSession) {
+        state =
+          linkedSession.status === "completed"
+            ? "completed"
+            : linkedSession.status === "ongoing"
+              ? "ongoing"
+              : linkedSession.status === "missed"
+                ? "missed"
+                : "scheduled";
+      } else if (isBooked) {
+        state = linkedBooking?.status === "confirmed" ? "scheduled" : "requested";
+      } else if (cancelledBooking) {
+        state = "cancelled";
+      }
 
       const item: CalendarSlotItem = {
         id: slot.id,
         dateKey: dKey,
         start: startMins,
         end: endMins,
-        isBooked: Boolean(slot.status === "blocked" || linkedBooking),
+        isBooked,
+        state,
         academicPeriodId: slot.academic_period_id,
         clientLabel: linkedBooking
           ? formatBookingClientTitle(linkedBooking)
-          : slot.status === "blocked"
-            ? "Diminta Klien"
-            : undefined,
+          : cancelledBooking
+            ? formatBookingClientTitle(cancelledBooking)
+            : slot.status === "blocked"
+              ? "Diminta Klien"
+              : undefined,
         bookingStatus: linkedBooking?.status,
         bookingId: linkedBooking?.id,
         sessionId: linkedSession?.id,
@@ -386,6 +518,7 @@ export default function KonselorJadwalPage() {
       bookingId: item.bookingId,
       sessionId: item.sessionId,
       sessionStatus: item.sessionStatus,
+      state: item.state,
     });
   };
 
@@ -595,8 +728,12 @@ export default function KonselorJadwalPage() {
                   const sel = k === selected;
                   const dim = isPast(k) || isWeekendKey(k);
                   const list = slotsByDate[k] ?? [];
-                  const free = list.filter((x) => !x.isBooked).length;
-                  const req = list.length - free;
+                  const free = list.filter((x) => x.state === "open").length;
+                  const req = list.filter(
+                    (x) => x.state === "requested" || x.state === "scheduled" || x.state === "ongoing",
+                  ).length;
+                  const hasDone = list.some((x) => x.state === "completed");
+                  const hasCancelled = list.some((x) => x.state === "cancelled");
                   return (
                     <button
                       key={k}
@@ -641,6 +778,16 @@ export default function KonselorJadwalPage() {
                             className={`h-1.5 w-1.5 rounded-full ${sel ? "bg-blue-200" : "bg-blue-600"}`}
                           />
                         ))}
+                        {hasDone && (
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${sel ? "bg-violet-200" : "bg-violet-600"}`}
+                          />
+                        )}
+                        {hasCancelled && (
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${sel ? "bg-red-200" : "bg-red-600"}`}
+                          />
+                        )}
                       </span>
                     </button>
                   );
@@ -698,16 +845,10 @@ export default function KonselorJadwalPage() {
             ) : (
               <ul className="mt-3 space-y-2.5">
                 {selectedSlots.map((s) => {
-                  const tone = selectedPast
-                    ? "border-gray-200 bg-gray-100 text-gray-500"
-                    : s.isBooked
-                      ? "border-blue-200 bg-blue-50 text-blue-900"
-                      : "border-emerald-200 bg-emerald-50 text-emerald-900";
-                  const bar = selectedPast
-                    ? "bg-gray-300"
-                    : s.isBooked
-                      ? "bg-blue-600"
-                      : "bg-[#064E3B]";
+                  // Slot kosong yang sudah lewat tetap abu-abu; status sesi tetap berwarna sebagai riwayat.
+                  const pastOpen = selectedPast && s.state === "open";
+                  const tone = pastOpen ? PAST_OPEN_TONE.card : SLOT_TONES[s.state].card;
+                  const bar = pastOpen ? PAST_OPEN_TONE.bar : SLOT_TONES[s.state].bar;
                   return (
                     <li key={s.id} className={`relative overflow-hidden rounded-xl border ${tone}`}>
                       <span className={`absolute inset-y-0 left-0 w-1.5 ${bar}`} aria-hidden="true" />
@@ -721,16 +862,19 @@ export default function KonselorJadwalPage() {
                             {fmt(s.start)} – {fmt(s.end)}
                           </span>
                           <span className="block truncate text-xs opacity-80">
-                            {selectedPast
-                              ? "Sudah lewat"
-                              : s.isBooked
-                                ? `Diminta · ${s.clientLabel ?? "Klien"}`
-                                : "Tersedia untuk diminta klien"}
+                            {s.state === "open"
+                              ? selectedPast
+                                ? "Sudah lewat"
+                                : "Tersedia untuk diminta klien"
+                              : s.state === "cancelled" && !selectedPast
+                                ? `Dibatalkan · ${s.clientLabel ?? "Klien"} · jam terbuka kembali`
+                                : `${slotStatusText(s)} · ${s.clientLabel ?? "Klien"}`}
                           </span>
                         </span>
                         <ChevronRight className="h-4 w-4 shrink-0 opacity-50" />
                       </button>
-                      {!selectedPast && s.isBooked && s.sessionId && (
+                      {/* Hanya sesi yang belum dimulai yang dapat dibatalkan dari Jadwal. */}
+                      {!selectedPast && s.state === "scheduled" && s.sessionId && (
                         <div className="border-t border-blue-100 px-4 py-2">
                           <button
                             type="button"
@@ -761,7 +905,15 @@ export default function KonselorJadwalPage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-blue-600" />
-                Diminta / terkonfirmasi
+                Diminta / terkonfirmasi / berlangsung
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-violet-600" />
+                Selesai
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-red-600" />
+                Dibatalkan
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-gray-300" />
@@ -840,8 +992,12 @@ export default function KonselorJadwalPage() {
                 const isSel = k === selected;
                 const isToday = k === todayKey;
                 const daySlots = slotsByDate[k] ?? [];
-                const hasFree = daySlots.some((s) => !s.isBooked);
-                const hasSession = daySlots.some((s) => s.isBooked);
+                const hasFree = daySlots.some((s) => s.state === "open");
+                const hasSession = daySlots.some(
+                  (s) => s.state === "requested" || s.state === "scheduled" || s.state === "ongoing",
+                );
+                const hasDone = daySlots.some((s) => s.state === "completed");
+                const hasCancelled = daySlots.some((s) => s.state === "cancelled");
                 const muted = isPast(k) || isWeekendKey(k);
                 return (
                   <button
@@ -849,7 +1005,7 @@ export default function KonselorJadwalPage() {
                     type="button"
                     onClick={() => pickDate(k)}
                     aria-pressed={isSel}
-                    aria-label={`${dateLabel(k)}${hasFree ? ", ada jadwal kosong" : ""}${hasSession ? ", ada sesi" : ""}`}
+                    aria-label={`${dateLabel(k)}${hasFree ? ", ada jadwal kosong" : ""}${hasSession ? ", ada sesi" : ""}${hasDone ? ", ada sesi selesai" : ""}${hasCancelled ? ", ada sesi dibatalkan" : ""}`}
                     className={`flex h-14 flex-col items-center justify-center rounded-2xl text-sm font-semibold transition ${
                       isSel
                         ? "bg-[#064E3B] text-white shadow-xs"
@@ -868,6 +1024,12 @@ export default function KonselorJadwalPage() {
                       {hasSession && (
                         <span className={`h-1.5 w-1.5 rounded-full ${isSel ? "bg-blue-200" : "bg-blue-600"}`} />
                       )}
+                      {hasDone && (
+                        <span className={`h-1.5 w-1.5 rounded-full ${isSel ? "bg-violet-200" : "bg-violet-600"}`} />
+                      )}
+                      {hasCancelled && (
+                        <span className={`h-1.5 w-1.5 rounded-full ${isSel ? "bg-red-200" : "bg-red-600"}`} />
+                      )}
                     </span>
                   </button>
                 );
@@ -879,7 +1041,13 @@ export default function KonselorJadwalPage() {
                 <span className="h-2 w-2 rounded-full bg-emerald-600" /> Jadwal kosong
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-blue-600" /> Sesi diminta / terkonfirmasi
+                <span className="h-2 w-2 rounded-full bg-blue-600" /> Sesi diminta / terkonfirmasi / berlangsung
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-violet-600" /> Sesi selesai
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-red-600" /> Sesi dibatalkan
               </span>
             </div>
           </section>
@@ -932,34 +1100,28 @@ export default function KonselorJadwalPage() {
             ) : (
               <ul className="mt-5 space-y-2.5">
                 {selectedSlots.map((s) => {
-                  const statusText =
-                    s.bookingStatus === "confirmed"
-                      ? "Terkonfirmasi"
-                      : s.bookingStatus === "reschedule_requested"
-                        ? "Menunggu jadwal pengganti"
-                        : "Diminta";
-                  const openInPermintaan = s.bookingStatus !== "confirmed";
+                  const openInPermintaan = s.state === "requested";
+                  const tone = SLOT_TONES[s.state];
                   return (
                     <li
                       key={s.id}
-                      className={`flex items-center gap-4 rounded-2xl border p-4 ${
-                        s.isBooked ? "border-blue-200 bg-blue-50/60" : "border-emerald-200 bg-emerald-50/60"
-                      }`}
+                      className={`flex items-center gap-4 rounded-2xl border p-4 ${tone.cardSoft}`}
                     >
-                      <span
-                        className={`h-10 w-1.5 shrink-0 rounded-full ${s.isBooked ? "bg-blue-600" : "bg-[#064E3B]"}`}
-                      />
+                      <span className={`h-10 w-1.5 shrink-0 rounded-full ${tone.bar}`} />
                       <div className="min-w-0 flex-1">
                         <p className="text-base font-bold tabular-nums text-gray-900">
                           {fmt(s.start)} – {fmt(s.end)}{" "}
                           <span className="text-xs font-medium text-gray-500">WITA</span>
                         </p>
-                        <p className={`truncate text-xs ${s.isBooked ? "text-blue-800" : "text-emerald-800"}`}>
-                          {s.isBooked
-                            ? `${statusText} · ${s.clientLabel ?? "Klien"}`
-                            : "Kosong · dapat dipesan klien"}
+                        <p className={`truncate text-xs ${tone.text}`}>
+                          {s.state === "open"
+                            ? "Kosong · dapat dipesan klien"
+                            : s.state === "cancelled" && !selectedPast
+                              ? `Dibatalkan · ${s.clientLabel ?? "Klien"} · jam terbuka kembali`
+                              : `${slotStatusText(s)} · ${s.clientLabel ?? "Klien"}`}
                         </p>
-                        {!selectedPast && s.isBooked && s.sessionId && (
+                        {/* Hanya sesi yang belum dimulai yang dapat dibatalkan dari Jadwal. */}
+                        {!selectedPast && s.state === "scheduled" && s.sessionId && (
                           <button
                             type="button"
                             onClick={() =>
@@ -1113,7 +1275,9 @@ export default function KonselorJadwalPage() {
                   {editor.mode === "new"
                     ? "Tambah Ketersediaan"
                     : editor.isBooked
-                      ? "Detail Ketersediaan Diminta"
+                      ? editor.state === "completed" || editor.state === "ongoing"
+                        ? "Detail Sesi"
+                        : "Detail Ketersediaan Diminta"
                       : "Ubah Ketersediaan"}
                 </h2>
                 <p className="mt-1 text-xs text-gray-500">
@@ -1131,9 +1295,33 @@ export default function KonselorJadwalPage() {
               </button>
             </div>
 
-            {editor.isBooked && (
+            {editor.isBooked && editor.state === "completed" && (
+              <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-3.5 text-xs text-violet-900">
+                <p className="font-bold">Sesi Konseling Sudah Selesai</p>
+                <p className="mt-1 leading-relaxed text-violet-800">
+                  Sesi dengan <strong>{editor.clientLabel ?? "Klien"}</strong> telah ditutup.
+                  Laporan dan riwayat sesi dapat dilihat di halaman Aktivitas.
+                </p>
+              </div>
+            )}
+
+            {editor.state === "cancelled" && (
+              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-900">
+                <p className="font-bold">Sesi Pada Jam Ini Dibatalkan</p>
+                <p className="mt-1 leading-relaxed text-red-800">
+                  Sesi dengan <strong>{editor.clientLabel ?? "Klien"}</strong> dibatalkan.
+                  {!isPast(editor.dateKey) && " Jam ini terbuka kembali untuk dipesan klien."}
+                </p>
+              </div>
+            )}
+
+            {editor.isBooked && editor.state !== "completed" && (
               <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3.5 text-xs text-blue-900">
-                <p className="font-bold">Ketersediaan Terhubung dengan Permintaan Konseling Aktif</p>
+                <p className="font-bold">
+                  {editor.state === "ongoing"
+                    ? "Sesi Konseling Sedang Berlangsung"
+                    : "Ketersediaan Terhubung dengan Permintaan Konseling Aktif"}
+                </p>
                 <p className="mt-1 leading-relaxed text-blue-800">
                   Pemohon: <strong>{editor.clientLabel ?? "Klien"}</strong> (Status:{" "}
                   <code>{editor.bookingStatus ?? "booked"}</code>). Ketersediaan yang sudah
@@ -1208,7 +1396,10 @@ export default function KonselorJadwalPage() {
                     </button>
                   )}
 
-                {editor.isBooked && editor.sessionId && !isPast(editor.dateKey) && (
+                {editor.isBooked &&
+                  editor.sessionId &&
+                  editor.state === "scheduled" &&
+                  !isPast(editor.dateKey) && (
                   <button
                     type="button"
                     onClick={() => {
