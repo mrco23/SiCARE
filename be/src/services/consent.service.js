@@ -1865,6 +1865,7 @@ export async function getGroupConsentSummary({
  * @param {string} params.rawToken
  * @param {string|null} [params.claimerUserId=null]
  * @param {object|null} [params.claimerProfile=null]
+ * @param {object|null} [params.claimerIdentity=null] consent identity fields from the claimer's own biodata
  * @returns {Promise<{ success: boolean, guestToken: string, consentId: string, participantId: string, bookingId: string, linkedUserId?: string|null, consent: any, participant: any }>}
  */
 export async function claimGuestInvitation({
@@ -1872,6 +1873,7 @@ export async function claimGuestInvitation({
   rawToken,
   claimerUserId = null,
   claimerProfile = null,
+  claimerIdentity = null,
 }) {
   const supa = getClient(supabaseClient);
 
@@ -1993,18 +1995,21 @@ export async function claimGuestInvitation({
   }
 
   if (claimerUserId && claimerProfile && consent && consent.status !== "signed") {
+    // Draft values already on the consent win; otherwise use the claimer's own account biodata.
+    const draft = consent.identity_snapshot || {};
+    const own = claimerIdentity || {};
     const profileSnapshot = {
       full_name: claimerProfile.full_name,
-      nim: claimerProfile.identity_code || consent.identity_snapshot?.nim || null,
+      nim: claimerProfile.identity_code || draft.nim || null,
       phone_e164: claimerProfile.phone_e164,
-      faculty: consent.identity_snapshot?.faculty || null,
-      study_program: consent.identity_snapshot?.study_program || null,
-      birthplace: consent.identity_snapshot?.birthplace || null,
-      date_of_birth: consent.identity_snapshot?.date_of_birth || null,
-      gender: consent.identity_snapshot?.gender || null,
-      religion: consent.identity_snapshot?.religion || null,
-      education: consent.identity_snapshot?.education || null,
-      address: consent.identity_snapshot?.address || null,
+      faculty: draft.faculty || own.faculty || null,
+      study_program: draft.study_program || own.study_program || null,
+      birthplace: draft.birthplace || own.birthplace || null,
+      date_of_birth: draft.date_of_birth || own.date_of_birth || null,
+      gender: draft.gender || own.gender || null,
+      religion: draft.religion || own.religion || null,
+      education: draft.education || own.education || null,
+      address: draft.address || own.address || null,
     };
     await supa
       .from("informed_consents")

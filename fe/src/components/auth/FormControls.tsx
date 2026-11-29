@@ -62,6 +62,34 @@ export function TextInput({ error, className = "", ...props }: TextInputProps) {
   );
 }
 
+/* ---------- Select dan textarea dengan gaya yang sama ---------- */
+
+type SelectInputProps = ComponentProps<"select"> & { error?: string };
+
+export function SelectInput({ error, className = "", children, ...props }: SelectInputProps) {
+  return (
+    <select
+      aria-invalid={Boolean(error)}
+      className={`${controlBase} ${controlState(Boolean(error))} ${className}`}
+      {...props}
+    >
+      {children}
+    </select>
+  );
+}
+
+type TextAreaInputProps = ComponentProps<"textarea"> & { error?: string };
+
+export function TextAreaInput({ error, className = "", ...props }: TextAreaInputProps) {
+  return (
+    <textarea
+      aria-invalid={Boolean(error)}
+      className={`${controlBase} ${controlState(Boolean(error))} ${className}`}
+      {...props}
+    />
+  );
+}
+
 /* ---------- Input kata sandi dengan toggle tampilkan ---------- */
 
 export function PasswordInput({ error, className = "", ...props }: TextInputProps) {

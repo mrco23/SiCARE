@@ -2,10 +2,12 @@ import { Router } from "express";
 import { z } from "zod";
 import { getSupabaseAdminClient, isSupabaseConfigured } from "../config/supabase.js";
 import { env } from "../config/env.js";
-import { authenticate } from "../middleware/auth.js";
+import { allowRoles, authenticate } from "../middleware/auth.js";
 import { asyncHandler, HttpError, parseBody, sendData, supabaseError } from "../lib/http.js";
 import { writeAudit } from "../lib/audit.js";
 import { indonesianPhoneSchema } from "../validators/shared.validator.js";
+import { clientBiodataSchema } from "../validators/profile.validator.js";
+import { getClientBiodata, hasBiodataInput, saveClientBiodata } from "../services/clientBiodata.service.js";
 import { homepageLogoService } from "../services/homepageLogo.service.js";
 
 const router = Router();
@@ -193,6 +195,33 @@ router.patch("/profile", authenticate, asyncHandler(async (request, response) =>
     metadata: { field: Object.keys(input).join(",") },
   });
   return sendData(response, data);
+}));
+
+// Biodata klien untuk prefill informed consent. Hanya akun klien; nilai biodata tidak
+// masuk ke metadata audit (hanya nama field).
+router.get("/profile/biodata", authenticate, allowRoles("client"), asyncHandler(async (request, response) => {
+  const biodata = await getClientBiodata(supa(), request.auth.profile);
+  return sendData(response, biodata);
+}));
+
+router.patch("/profile/biodata", authenticate, allowRoles("client"), asyncHandler(async (request, response) => {
+  const input = parseBody(clientBiodataSchema, request.body);
+  if (!hasBiodataInput(input)) {
+    throw new HttpError(400, "VALIDATION_ERROR", "Minimal satu field biodata harus dikirim.");
+  }
+  const client = supa();
+  const written = await saveClientBiodata(client, request.auth.user.id, input);
+  await writeAudit({
+    actorUserId: request.auth.user.id,
+    action: "profile.biodata_update",
+    entityType: "profile",
+    entityId: request.auth.user.id,
+    metadata: { field: written.join(",") },
+  });
+  const profile = input.gender !== undefined
+    ? { ...request.auth.profile, gender: input.gender }
+    : request.auth.profile;
+  return sendData(response, await getClientBiodata(client, profile));
 }));
 
 const ALLOWED_PHOTO_MIMES = new Map([

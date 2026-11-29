@@ -2,8 +2,22 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import AuthLayout from "../../components/auth/AuthLayout";
-import { Field, PasswordInput, TextInput } from "../../components/auth/FormControls";
+import { Field, PasswordInput, SelectInput, TextAreaInput, TextInput } from "../../components/auth/FormControls";
 import { CampusEmailInput, PasswordRuleList, PhoneE164Input } from "../../components/shared/AccountInputs";
+import { useToast } from "../../components/shared";
+import { EDUCATION_LEVELS, RELIGIONS } from "../../constants/registerOptions";
+import {
+  BIODATA_MAX_ADDRESS,
+  EMPTY_CLIENT_BIODATA,
+  GENDER_OPTIONS,
+  genderLabel,
+  hasAnyBiodata,
+  todayIsoDate,
+  toClientBiodataPayload,
+  validateClientBiodata,
+  type ClientBiodataErrors,
+  type ClientBiodataForm,
+} from "../../features/client/profile/clientBiodata";
 import {
   CAMPUS_EMAIL_DOMAIN,
   buildCampusEmail,
@@ -14,11 +28,20 @@ import {
   validateStrongPassword,
 } from "../../lib/accountRules";
 import { useAuth } from "../../features/auth/useAuth";
-import type { MemberCategory, RegisterRequest } from "../../types/auth";
+import type { MemberCategory, RegisterBiodata, RegisterRequest } from "../../types/auth";
 
 const STUDENT_NIM_RE = /^\d{8}$/;
 const STAFF_NIP_RE = /^\d{8,18}$/;
-const STEPS = ["Kategori", "Akun", "Profil", "Tinjau & kirim"] as const;
+const STEPS = ["Kategori", "Akun", "Profil", "Biodata", "Tinjau & kirim"] as const;
+const BIODATA_STEP = 3;
+const BIODATA_NOT_SAVED_NOTICE = "Akun berhasil dibuat, tetapi biodata belum tersimpan. Lengkapi biodata di halaman Pengaturan setelah masuk.";
+
+/** Hanya field yang diisi yang dikirim saat registrasi. */
+function buildRegisterBiodata(biodata: ClientBiodataForm): RegisterBiodata | undefined {
+  if (!hasAnyBiodata(biodata)) return undefined;
+  const payload = toClientBiodataPayload(biodata);
+  return Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== null)) as RegisterBiodata;
+}
 
 type RegistrationCategory = "student" | "faculty_staff";
 type RegisterForm = {
@@ -96,9 +119,12 @@ function FieldGrid({ children }: { children: ReactNode }) {
 export default function Register() {
   const navigate = useNavigate();
   const { signUp } = useAuth();
+  const toast = useToast();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<RegisterForm>(INITIAL_FORM);
   const [errors, setErrors] = useState<RegisterErrors>({});
+  const [biodata, setBiodata] = useState<ClientBiodataForm>(EMPTY_CLIENT_BIODATA);
+  const [biodataErrors, setBiodataErrors] = useState<ClientBiodataErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
@@ -127,16 +153,35 @@ export default function Register() {
     });
   }
 
+  function setBiodataField<K extends keyof ClientBiodataForm>(key: K, value: ClientBiodataForm[K]) {
+    setBiodata((previous) => ({ ...previous, [key]: value }));
+    setBiodataErrors((previous) => {
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
+  }
+
   function focusFirstError() {
     window.setTimeout(() => {
       document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     }, 0);
   }
 
-  function handleNext() {
-    const nextErrors = validateStep(step, form);
+  /** Menyimpan error ke state yang sesuai; true bila langkah valid. */
+  function checkStep(index: number): boolean {
+    if (index === BIODATA_STEP) {
+      const nextErrors = validateClientBiodata(biodata);
+      setBiodataErrors(nextErrors);
+      return Object.keys(nextErrors).length === 0;
+    }
+    const nextErrors = validateStep(index, form);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length) {
+    return Object.keys(nextErrors).length === 0;
+  }
+
+  function handleNext() {
+    if (!checkStep(step)) {
       focusFirstError();
       return;
     }
@@ -147,6 +192,7 @@ export default function Register() {
 
   function handleBack() {
     setErrors({});
+    setBiodataErrors({});
     setSubmitError("");
     setStep((current) => Math.max(current - 1, 0));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -162,10 +208,8 @@ export default function Register() {
     }
 
     for (let index = 0; index < STEPS.length - 1; index += 1) {
-      const stepErrors = validateStep(index, form);
-      if (Object.keys(stepErrors).length) {
+      if (!checkStep(index)) {
         setStep(index);
-        setErrors(stepErrors);
         focusFirstError();
         return;
       }
@@ -181,9 +225,13 @@ export default function Register() {
         member_category: form.category as MemberCategory,
         phone_e164: toIndonesianE164(form.phone),
       };
+      const registerBiodata = buildRegisterBiodata(biodata);
+      if (registerBiodata) payload.biodata = registerBiodata;
       const result = await signUp(payload);
+      const biodataFailed = result.biodataSaved === false;
 
       if (result.profile) {
+        if (biodataFailed) toast.error(BIODATA_NOT_SAVED_NOTICE);
         navigate("/klien", { replace: true });
         return;
       }
@@ -191,7 +239,9 @@ export default function Register() {
       navigate("/login", {
         replace: true,
         state: {
-          notice: "Silakan periksa email untuk melakukan verifikasi akun",
+          notice: biodataFailed
+            ? `Silakan periksa email untuk melakukan verifikasi akun. ${BIODATA_NOT_SAVED_NOTICE}`
+            : "Silakan periksa email untuk melakukan verifikasi akun",
         },
       });
     } catch (error) {
@@ -329,7 +379,7 @@ export default function Register() {
         {step === 2 && (
           <section className="space-y-4">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-primary">Informasi profil</h2>
-            <p className="text-xs text-text-muted">Tahap ini hanya meminta data yang sudah didukung tabel profil. Data konseling atau demografi tambahan tidak dikumpulkan pada formulir pendaftaran ini.</p>
+            <p className="text-xs text-text-muted">Nama dan nomor telepon disimpan di profil akun Anda.</p>
             <FieldGrid>
               <Field label="Nama lengkap" htmlFor="fullName" error={errors.fullName} required>
                 <TextInput
@@ -357,7 +407,119 @@ export default function Register() {
           </section>
         )}
 
-        {step === 3 && (
+        {step === BIODATA_STEP && (
+          <section className="space-y-4">
+            <div>
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-primary">Biodata</h2>
+              <p className="mt-1 text-xs text-text-muted">Opsional. Biodata disimpan di akun Anda dan dipakai untuk mengisi otomatis formulir informed consent setiap kali Anda mengajukan konseling. Anda tetap dapat memeriksa dan mengubahnya sebelum menandatangani, atau melengkapinya nanti di halaman Pengaturan.</p>
+            </div>
+            <FieldGrid>
+              <Field label="Jenis kelamin" htmlFor="gender" error={biodataErrors.gender}>
+                <SelectInput
+                  id="gender"
+                  name="gender"
+                  value={biodata.gender}
+                  error={biodataErrors.gender}
+                  onChange={(event) => setBiodataField("gender", event.target.value as ClientBiodataForm["gender"])}
+                >
+                  <option value="">Pilih jenis kelamin</option>
+                  {GENDER_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Agama" htmlFor="religion" error={biodataErrors.religion}>
+                <SelectInput
+                  id="religion"
+                  name="religion"
+                  value={biodata.religion}
+                  error={biodataErrors.religion}
+                  onChange={(event) => setBiodataField("religion", event.target.value)}
+                >
+                  <option value="">Pilih agama</option>
+                  {RELIGIONS.map((religion) => (
+                    <option key={religion} value={religion}>{religion}</option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Tempat lahir" htmlFor="birthplace" error={biodataErrors.birthplace}>
+                <TextInput
+                  id="birthplace"
+                  name="birthplace"
+                  maxLength={100}
+                  placeholder="Contoh: Manado"
+                  value={biodata.birthplace}
+                  error={biodataErrors.birthplace}
+                  onChange={(event) => setBiodataField("birthplace", event.target.value)}
+                />
+              </Field>
+              <Field label="Tanggal lahir" htmlFor="dateOfBirth" error={biodataErrors.date_of_birth}>
+                <TextInput
+                  id="dateOfBirth"
+                  name="dateOfBirth"
+                  type="date"
+                  autoComplete="bday"
+                  min="1900-01-01"
+                  max={todayIsoDate()}
+                  value={biodata.date_of_birth}
+                  error={biodataErrors.date_of_birth}
+                  onChange={(event) => setBiodataField("date_of_birth", event.target.value)}
+                />
+              </Field>
+              <Field label="Fakultas" htmlFor="faculty" error={biodataErrors.faculty}>
+                <TextInput
+                  id="faculty"
+                  name="faculty"
+                  maxLength={100}
+                  placeholder="Contoh: Teknik"
+                  value={biodata.faculty}
+                  error={biodataErrors.faculty}
+                  onChange={(event) => setBiodataField("faculty", event.target.value)}
+                />
+              </Field>
+              <Field label="Program studi" htmlFor="studyProgram" error={biodataErrors.study_program}>
+                <TextInput
+                  id="studyProgram"
+                  name="studyProgram"
+                  maxLength={100}
+                  placeholder="Contoh: Teknik Informatika"
+                  value={biodata.study_program}
+                  error={biodataErrors.study_program}
+                  onChange={(event) => setBiodataField("study_program", event.target.value)}
+                />
+              </Field>
+              <Field label="Pendidikan terakhir" htmlFor="education" error={biodataErrors.education}>
+                <SelectInput
+                  id="education"
+                  name="education"
+                  value={biodata.education}
+                  error={biodataErrors.education}
+                  onChange={(event) => setBiodataField("education", event.target.value)}
+                >
+                  <option value="">Pilih pendidikan terakhir</option>
+                  {EDUCATION_LEVELS.map((level) => (
+                    <option key={level} value={level}>{level}</option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Alamat rumah" htmlFor="address" error={biodataErrors.address} className="sm:col-span-2">
+                <TextAreaInput
+                  id="address"
+                  name="address"
+                  rows={2}
+                  autoComplete="street-address"
+                  maxLength={BIODATA_MAX_ADDRESS}
+                  placeholder="Alamat tempat tinggal saat ini"
+                  value={biodata.address}
+                  error={biodataErrors.address}
+                  onChange={(event) => setBiodataField("address", event.target.value)}
+                />
+              </Field>
+            </FieldGrid>
+          </section>
+        )}
+
+        {step === STEPS.length - 1 && (
           <section className="space-y-4">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-primary">Tinjau data pendaftaran</h2>
             <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200 px-4">
@@ -366,6 +528,16 @@ export default function Register() {
               <div className="flex flex-col gap-1 py-3 sm:flex-row sm:gap-4"><dt className="text-xs font-medium text-text-muted sm:w-44">Email</dt><dd className="break-words text-sm text-text-base">{form.email || "-"}</dd></div>
               <div className="flex flex-col gap-1 py-3 sm:flex-row sm:gap-4"><dt className="text-xs font-medium text-text-muted sm:w-44">Nama lengkap</dt><dd className="break-words text-sm text-text-base">{form.fullName || "-"}</dd></div>
               <div className="flex flex-col gap-1 py-3 sm:flex-row sm:gap-4"><dt className="text-xs font-medium text-text-muted sm:w-44">Nomor telepon</dt><dd className="break-words text-sm text-text-base">{toIndonesianE164(form.phone) || "-"}</dd></div>
+              {[
+                { label: "Jenis kelamin", value: genderLabel(biodata.gender) },
+                { label: "Agama", value: biodata.religion },
+                { label: "Tempat, tanggal lahir", value: [biodata.birthplace.trim(), biodata.date_of_birth].filter(Boolean).join(", ") },
+                { label: "Fakultas / prodi", value: [biodata.faculty.trim(), biodata.study_program.trim()].filter(Boolean).join(" / ") },
+                { label: "Pendidikan terakhir", value: biodata.education },
+                { label: "Alamat rumah", value: biodata.address },
+              ].map((row) => (
+                <div key={row.label} className="flex flex-col gap-1 py-3 sm:flex-row sm:gap-4"><dt className="text-xs font-medium text-text-muted sm:w-44">{row.label}</dt><dd className="break-words text-sm text-text-base">{row.value.trim() || "-"}</dd></div>
+              ))}
             </dl>
             <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">Pendaftaran mandiri tidak dapat menentukan role aplikasi. Akun baru dibuat sebagai klien. Peran konselor, admin, dan Kepala LMI harus diberikan melalui proses administrasi.</p>
           </section>

@@ -44,6 +44,20 @@ export interface AuthRegisterResponse {
     refresh_token: string;
   } | null;
   email_confirmation_required: boolean;
+  /** null: tidak ada biodata dikirim; false: akun dibuat tetapi biodata gagal disimpan. */
+  biodata_saved?: boolean | null;
+}
+
+/** Biodata opsional saat registrasi; dipakai untuk mengisi otomatis informed consent. */
+export interface RegisterBiodata {
+  gender?: "male" | "female" | null;
+  birthplace?: string | null;
+  date_of_birth?: string | null;
+  religion?: string | null;
+  address?: string | null;
+  faculty?: string | null;
+  study_program?: string | null;
+  education?: string | null;
 }
 
 export interface RegisterRequest {
@@ -53,4 +67,5 @@ export interface RegisterRequest {
   identity_code: string;
   member_category: MemberCategory;
   phone_e164: string;
+  biodata?: RegisterBiodata;
 }

@@ -48,6 +48,14 @@ export const sicareApi = {
     return apiRequest<ApiTypes.ProfileDto>("/profile", { method: "PATCH", auth: true, body: input });
   },
 
+  getBiodata(): Promise<ApiTypes.ClientBiodataDto> {
+    return apiRequest<ApiTypes.ClientBiodataDto>("/profile/biodata", { auth: true });
+  },
+
+  updateBiodata(input: ApiTypes.ClientBiodataPatchApi): Promise<ApiTypes.ClientBiodataDto> {
+    return apiRequest<ApiTypes.ClientBiodataDto>("/profile/biodata", { method: "PATCH", auth: true, body: input });
+  },
+
   /** Ganti kata sandi login akun yang sedang masuk (memverifikasi kata sandi saat ini di server). */
   changePassword(input: { current_password: string; new_password: string }): Promise<{ password_changed: boolean }> {
     return apiRequest<{ password_changed: boolean }>("/auth/change-password", {
