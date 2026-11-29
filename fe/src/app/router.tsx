@@ -62,11 +62,14 @@ const KepalaLMIFeedbackPage = lazyPage(() => import("../pages/headlmi/KepalaLMIF
 /* Guest Informed Consent Portal */
 const GuestConsentPage = lazyPage(() => import("../pages/guest/GuestConsentPage.tsx"));
 
-/** Halaman dimuat saat dibuka (code splitting); tata letak tetap tampil selama halaman dimuat. */
+/**
+ * Halaman dimuat saat dibuka (code splitting); tata letak tetap tampil selama halaman dimuat.
+ * Sengaja tanpa spinner: sesudah layar "Memeriksa sesi" halaman sudah punya skeleton sendiri,
+ * jadi area ini hanya ruang kosong agar tidak ada animasi loading berlapis.
+ */
 function PageFallback() {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
-      <span className="h-8 w-8 animate-spin rounded-full border-4 border-[#064E3B]/20 border-t-[#064E3B]" />
+    <div className="min-h-[40vh]" role="status" aria-live="polite">
       <span className="sr-only">Memuat halaman...</span>
     </div>
   );

@@ -1,5 +1,5 @@
 import Badge from "../../components/shared/Badge";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronLeft,
@@ -28,6 +28,7 @@ import {
   type PublicAcademicPeriod,
 } from "../../lib/publicApi";
 import { ApiError } from "../../lib/api";
+import { witaDateKey } from "../../lib/witaTime";
 import type {
   BookingStatusApi,
   FeedbackModerationStatusApi,
@@ -267,6 +268,8 @@ export default function KlienRiwayatPage() {
   const [filter, setFilter] = useState<HistoryFilter>(DEFAULT_FILTER);
   const [filterOpen, setFilterOpen] = useState(false);
   const [periodId, setPeriodId] = useState("all");
+  // Periode aktif dipilih otomatis sekali saja; pilihan klien tidak ditimpa saat data dimuat ulang.
+  const periodAutoSelectedRef = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Jawaban formulir awal milik klien, dimuat dari detail permintaan saat detail dibuka.
   const [intakeById, setIntakeById] = useState<
@@ -304,6 +307,16 @@ export default function KlienRiwayatPage() {
       setSessions(result.sessionRows);
       setFeedback(result.feedbackRows);
       setPeriods(result.periodRows);
+      if (!periodAutoSelectedRef.current && result.periodRows.length > 0) {
+        periodAutoSelectedRef.current = true;
+        const today = witaDateKey(new Date());
+        const active = result.periodRows.find(
+          (period) => today >= period.starts_on && today <= period.ends_on,
+        );
+        if (active) {
+          setPeriodId((current) => (current === "all" ? active.id : current));
+        }
+      }
       setError("");
     },
     [],

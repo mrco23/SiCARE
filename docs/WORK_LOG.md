@@ -3269,3 +3269,39 @@ Menyusun Architectural Decision Record (ADR) dan dokumen evaluasi mendalam (*Spi
 - **Masalah:** `KonselorRiwayatPage` mengambil tanggal dan jam dari potongan string `starts_at` (timestamp UTC), sehingga jam tampil 8 jam lebih awal (sesi 09.00 WITA tampil 01.00) dan sesi sebelum 08.00 WITA tercatat pada tanggal sebelumnya.
 - **Perbaikan:** tanggal dan jam dihitung dengan zona `Asia/Makassar` (`formatWitaTime`, helper baru `witaDateKey` di `lib/witaTime.ts`); "hari ini" untuk filter periode juga memakai tanggal WITA.
 - **Pemeriksaan:** `fe: tsc -b`, `lint`, `build` **PASS**; uji Node: `2026-11-20T01:00:00Z` → `2026-11-20 09:00`, `2026-11-19T23:30:00Z` → `2026-11-20 07:30`. Uji browser dengan login asli **NOT RUN**.
+
+## 2026-11-29 — Riwayat konselor: tampilan terkunci dengan pratinjau buram
+
+- **Permintaan:** area di belakang form kata sandi Riwayat konselor kosong; ubah menjadi re-autentikasi di dalam halaman dengan latar pratinjau buram yang aman, Navbar/Sidebar tetap aktif.
+- **Perubahan (`fe/src/pages/counselor/KonselorRiwayatPage.tsx`):** overlay `fixed` (offset manual navbar/sidebar/bottom nav) diganti container `relative isolate` setinggi area konten (`min-h` dihitung dari `100dvh` dikurangi navbar, padding, dan bottom nav ponsel) dengan overlay `absolute inset-0` (gradien putih ke `primary-soft`, kartu di tengah, scroll internal bila layar pendek). Komponen lokal `HistoryLockedPreview` merender kerangka statis (header, bar pencarian/format/periode, 6 kartu klien skeleton) dengan `blur-md`, `pointer-events-none`, `select-none`, `aria-hidden`, `inert`, `overflow-hidden`; tidak ada data riwayat di DOM saat terkunci. Konten terbuka dibungkus animasi `history-reveal-enter`. `loadingHistory` kini mulai `true` dan selesai saat permintaan awal selesai (sebelumnya sempat tampil "Belum ada riwayat" sesaat). Saat terkunci kembali/habis waktu, `apiClients` dan error dikosongkan. Logika verifikasi, pesan error, dan teks form tidak berubah.
+- **`fe/src/index.css`:** keyframes `history-lock-fade`, `history-reveal`, kelas `history-lock-enter`, `history-lock-card-enter` (memakai `sheet-modal-pop`), `history-reveal-enter`, dimatikan pada `prefers-reduced-motion`.
+- **Pemeriksaan:** `fe: tsc -b`, `npm run lint`, `npm run build` **PASS**. Browser lokal dengan halaman uji sementara (KonselorLayout + halaman asli, tanpa login; sudah dihapus): desktop dan 375px tanpa scroll halaman/horizontal, kartu di tengah area konten di atas bottom nav, klik Sidebar berpindah route, pratinjau hanya berisi label statis; akses dengan grant tiruan menampilkan konten dengan animasi, "Kunci Sekarang" kembali ke tampilan terkunci. Unlock dengan kata sandi dan data asli **NOT RUN**.
+- **Lanjutan (permintaan pengguna):** tombol "Batal" pada form buka riwayat dihapus beserta `closePw`/`useNavigate` yang tidak lagi dipakai; navigasi keluar cukup lewat Sidebar/Navbar/bottom nav yang tetap aktif. `tsc -b` dan eslint file **PASS**.
+
+## 2026-11-29 — Riwayat klien: periode akademik aktif terpilih otomatis
+
+- **Permintaan:** filter periode akademik di Riwayat klien otomatis memilih periode yang sedang aktif.
+- **Temuan:** `periodId` dimulai dari `"all"` dan tidak pernah diubah setelah periode dimuat; panel `AcademicPeriodFilter` hanya menyorot tahun ajaran terbaru, bukan yang aktif.
+- **Perubahan (`fe/src/pages/client/KlienRiwayatPage.tsx`):** di `applyHistory`, pada pemuatan pertama yang berisi periode, dipilih periode dengan `starts_on <= hari ini <= ends_on` (tanggal WITA via `witaDateKey`). Bila tidak ada periode aktif, tetap "Semua periode". Pemilihan otomatis hanya sekali (`useRef`) dan tidak menimpa pilihan klien saat data dimuat ulang. Komponen bersama `AcademicPeriodFilter` tidak diubah.
+- **Pemeriksaan:** `fe: npm run lint`, `npm run build` **PASS** (`fe` tidak punya skrip `test`). Uji browser **BLOCKED**: `/klien/riwayat` diarahkan ke `/login` dan tidak ada akun uji klien di proyek.
+- **Catatan:** riwayat dari semester sebelumnya tidak langsung terlihat; klien perlu memilih "Semua periode" atau periode lain.
+
+## 2026-11-29 — Feedback publik: loading skeleton
+
+- **Permintaan:** halaman Feedback publik memakai loading skeleton, bukan hanya teks "Memuat".
+- **Perubahan (`fe/src/pages/public/FeedbackPage.tsx`):** komponen lokal `ReviewCardSkeleton` (memakai `Skeleton` dari `components/shared/Skeleton.tsx`) meniru kartu ulasan: baris bintang dan tanggal, tiga baris komentar, footer bergaris. Saat memuat tampil 4 kartu (`PAGE_SIZE`) dalam grid 1/2 kolom yang sama dengan daftar asli, dibungkus `role="status"` dengan label `sr-only` "Memuat feedback publik...". Angka rata-rata dan teks jumlah feedback juga diganti skeleton selama memuat (sebelumnya tampil "–" dan "0 feedback"). Penanganan error dan empty state tidak berubah.
+- **Pemeriksaan:** `fe: tsc -b`, eslint file, `npm run build` **PASS**. Uji browser **NOT RUN**.
+
+## 2026-11-29 — Loading skeleton viewer consent dan panel logo admin
+
+- **Permintaan:** dua spinner non-tombol (viewer informed consent dan panel logo Lasallian DNA) diganti loading skeleton.
+- **Perubahan:** `fe/src/components/consent/SignedConsentViewerModal.tsx`: saat ringkasan consent dimuat tampil skeleton baris ringkasan dan 3 baris peserta (nama, status, tombol) dalam daftar berbingkai yang sama. `fe/src/components/admin/settings/HomepageLogoPanel.tsx`: saat logo dimuat tampil skeleton grid dua kolom (pratinjau logo kampus + logo, field file, field keterangan, tombol simpan). Keduanya memakai `Skeleton` bersama dengan `role="status"` dan label `sr-only`. Spinner tombol (`Loader2`) dan penanganan error tidak berubah.
+- **Pemeriksaan:** `fe: tsc -b`, eslint kedua file, `npm run build` **PASS**. Uji browser **NOT RUN** (kedua komponen butuh login konselor/admin).
+
+## 2026-11-29 — Spinner fallback halaman lazy dihapus
+
+- **Permintaan:** setelah hard refresh, Beranda konselor menampilkan layar "Memeriksa sesi SiCARE..." (dipertahankan), lalu spinner primary tanpa teks, lalu skeleton halaman. Spinner kedua dihapus agar animasi loading tidak berlapis.
+- **Temuan:** spinner kedua adalah `PageFallback` di `fe/src/app/router.tsx`, fallback `Suspense` saat chunk halaman lazy diunduh. Dipakai bersama oleh semua halaman lazy (klien, konselor, admin, Kepala LMI, publik, guest).
+- **Perubahan:** elemen spinner dihapus; `PageFallback` kini hanya `div` `min-h-[40vh]` dengan `role="status"` dan label `sr-only` "Memuat halaman...", agar tinggi area konten tidak melompat. Route tidak diubah. `AuthLoadingScreen` di `RouteGuards.tsx` tidak diubah.
+- **Pemeriksaan:** `fe: tsc -b`, eslint file, `npm run build` **PASS**. Preview lokal `/feedback` (backend mati) tampil tanpa elemen `animate-spin`. Hard refresh Beranda konselor dengan login **NOT RUN**.
+- **Catatan:** pada koneksi lambat, area konten kosong sesaat sebelum skeleton halaman tampil.

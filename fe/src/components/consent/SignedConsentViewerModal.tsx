@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock, ExternalLink, FileSignature, Loader2, X } from "lucide-react";
 import { consentApi } from "../../features/consent/api/consentApi";
 import type { GroupConsentSummaryDto } from "../../types/api";
+import { Skeleton } from "../shared/Skeleton";
 
 /**
  * Melihat informed consent yang sudah ditandatangani untuk satu permintaan konseling (hanya baca).
@@ -100,9 +101,21 @@ export function SignedConsentViewerModal({
           {loadError ? (
             <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{loadError}</p>
           ) : !summary ? (
-            <p role="status" className="flex items-center gap-2 text-sm text-gray-500">
-              <Loader2 className="h-4 w-4 animate-spin" /> Memuat status informed consent...
-            </p>
+            <div role="status" aria-live="polite">
+              <span className="sr-only">Memuat status informed consent...</span>
+              <Skeleton className="h-4 w-56" />
+              <div className="mt-3 divide-y divide-gray-100 rounded-xl border border-gray-200">
+                {[0, 1, 2].map((row) => (
+                  <div key={row} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-40" />
+                      <Skeleton className="h-3 w-32" />
+                    </div>
+                    <Skeleton className="h-8 w-32 rounded-lg" />
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : (
             <>
               <p className="text-sm text-gray-600">
