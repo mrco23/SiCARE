@@ -2,7 +2,7 @@ import { HttpError } from "../lib/http.js";
 import { CLIENT_DETAIL_FIELDS } from "../validators/profile.validator.js";
 
 /**
- * Biodata akun klien (public.client_profile_details + public.profiles.gender).
+ * Biodata akun klien (public.client_profile + public.profiles.gender).
  * Dipakai untuk mengisi otomatis formulir informed consent milik akun itu sendiri.
  * Nilai biodata tidak pernah ditulis ke log atau metadata audit; hanya nama field.
  */
@@ -43,7 +43,7 @@ export function toBiodataDto(profile, details) {
 
 export async function loadClientDetails(supa, profileId) {
   const { data, error } = await supa
-    .from("client_profile_details")
+    .from("client_profile")
     .select(DETAIL_COLUMNS)
     .eq("profile_id", profileId)
     .maybeSingle();
@@ -71,7 +71,7 @@ export async function saveClientBiodata(supa, profileId, input) {
 
   if (Object.keys(detailPatch).length > 0) {
     const { error } = await supa
-      .from("client_profile_details")
+      .from("client_profile")
       .upsert({ profile_id: profileId, ...detailPatch }, { onConflict: "profile_id" });
     if (error) throw biodataStorageError(error, "Biodata tidak dapat disimpan.");
     written.push(...Object.keys(detailPatch));

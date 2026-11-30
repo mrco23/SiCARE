@@ -85,7 +85,7 @@ test("saveClientBiodata upserts only submitted detail fields and stores gender o
 
   assert.deepEqual(written, ["birthplace", "religion", "gender"]);
   const upsert = client.calls.find((call) => call.op === "upsert");
-  assert.equal(upsert.table, "client_profile_details");
+  assert.equal(upsert.table, "client_profile");
   assert.deepEqual(upsert.payload, { profile_id: "user-1", birthplace: "Manado", religion: null });
   assert.deepEqual(upsert.options, { onConflict: "profile_id" });
   const update = client.calls.find((call) => call.op === "update");
@@ -95,7 +95,7 @@ test("saveClientBiodata upserts only submitted detail fields and stores gender o
 });
 
 test("missing biodata table surfaces as BIODATA_NOT_AVAILABLE", async () => {
-  const client = recordingClient({ errors: { client_profile_details: { code: "PGRST205" } } });
+  const client = recordingClient({ errors: { client_profile: { code: "PGRST205" } } });
   await assert.rejects(
     () => saveClientBiodata(client, "user-1", { address: "Jl. Uji" }),
     (error) => error instanceof HttpError && error.status === 503 && error.code === "BIODATA_NOT_AVAILABLE",
@@ -103,7 +103,7 @@ test("missing biodata table surfaces as BIODATA_NOT_AVAILABLE", async () => {
 });
 
 test("getClientBiodata returns every field with nulls for missing values", async () => {
-  const client = recordingClient({ rows: { client_profile_details: { birthplace: "Manado", updated_at: "2026-11-29T00:00:00Z" } } });
+  const client = recordingClient({ rows: { client_profile: { birthplace: "Manado", updated_at: "2026-11-29T00:00:00Z" } } });
   const dto = await getClientBiodata(client, { id: "user-1", gender: "female" });
   assert.deepEqual(dto, {
     gender: "female",
@@ -127,7 +127,7 @@ test("registration biodata failure does not throw and is reported", async () => 
   const originalError = console.error;
   console.error = () => {};
   try {
-    const failing = recordingClient({ errors: { client_profile_details: { code: "23514" } } });
+    const failing = recordingClient({ errors: { client_profile: { code: "23514" } } });
     assert.deepEqual(await saveRegistrationBiodata(failing, "u1", { birthplace: "Manado" }), { saved: false });
   } finally {
     console.error = originalError;
@@ -138,7 +138,7 @@ test("prefill load failure is swallowed so the consent flow continues", async ()
   const originalError = console.error;
   console.error = () => {};
   try {
-    const failing = recordingClient({ errors: { client_profile_details: { code: "42P01" } } });
+    const failing = recordingClient({ errors: { client_profile: { code: "42P01" } } });
     assert.equal(await loadDetailsForPrefill(failing, "u1"), null);
   } finally {
     console.error = originalError;
@@ -186,6 +186,18 @@ test("client_profile_details migration keeps biodata backend-only", () => {
   assert.match(sql, /references public\.profiles \(id\) on delete cascade/);
   assert.match(sql, /enable row level security/);
   assert.match(sql, /revoke all on table public\.client_profile_details from public, anon, authenticated/);
+  assert.doesNotMatch(sql, /create policy/i, "no direct client access policy");
+  assert.doesNotMatch(sql, /grant [^;]* to (anon|authenticated)/i);
+});
+
+test("client_profile rename migration keeps biodata backend-only", () => {
+  const sql = readFileSync(
+    new URL("../../../supabase/migrations/20261130120000_sicare_rename_client_profile.sql", import.meta.url),
+    "utf8",
+  );
+  assert.match(sql, /alter table public\.client_profile_details rename to client_profile/);
+  assert.match(sql, /alter table public\.client_profile enable row level security/);
+  assert.match(sql, /revoke all on table public\.client_profile from public, anon, authenticated/);
   assert.doesNotMatch(sql, /create policy/i, "no direct client access policy");
   assert.doesNotMatch(sql, /grant [^;]* to (anon|authenticated)/i);
 });

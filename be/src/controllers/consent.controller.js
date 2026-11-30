@@ -36,7 +36,7 @@ const claimSchema = z.object({
 
 /**
  * Fills empty identity fields of the signer's own participant record from their
- * account profile and biodata (client_profile_details) so the consent form starts
+ * account profile and biodata (client_profile) so the consent form starts
  * pre-filled. Response-only: nothing is written until the client reviews the data and signs.
  * Values already entered on the participant record always win.
  */

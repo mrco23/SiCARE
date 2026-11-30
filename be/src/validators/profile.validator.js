@@ -48,7 +48,7 @@ export const clientBiodataSchema = z.object({
   education: optionalText(1, 100, "Pendidikan terakhir"),
 }).strict();
 
-/** Field yang disimpan di public.client_profile_details (gender ada di public.profiles). */
+/** Field yang disimpan di public.client_profile (gender ada di public.profiles). */
 export const CLIENT_DETAIL_FIELDS = [
   "birthplace",
   "date_of_birth",
