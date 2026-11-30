@@ -3,6 +3,10 @@ import { HttpError, parseBody, sendData } from "../../lib/http.js";
 import { sessionNotesSchema } from "../../validators/counselor.validator.js";
 import { verifyHistoryGrantToken } from "../../services/counselorCredential.service.js";
 import { counselorSessionReportService } from "../../services/counselor/sessionReport.service.js";
+import {
+  buildSessionReportPdf,
+  sessionReportPdfFilename,
+} from "../../services/counselor/sessionReportPdf.service.js";
 
 const uuid = z.string().uuid();
 
@@ -35,15 +39,26 @@ export const counselorSessionReportController = {
 
   async getReport(req, res) {
     requireHistoryGrant(req);
-    const sessionId = parseId(req.params.sessionId, "VALIDATION_ERROR", "ID sesi tidak valid.");
-    const participantId = req.query.participant_id
-      ? parseId(req.query.participant_id, "VALIDATION_ERROR", "ID peserta tidak valid.")
-      : null;
-    const data = await counselorSessionReportService.getReport(
-      req.auth.user.id,
-      sessionId,
-      participantId,
-    );
+    const data = await loadReport(req);
     return sendData(res, data);
   },
+
+  /** PDF laporan sesi untuk diunduh langsung (bukan dialog cetak browser). */
+  async downloadReportPdf(req, res) {
+    requireHistoryGrant(req);
+    const report = await loadReport(req);
+    const pdf = await buildSessionReportPdf(report);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${sessionReportPdfFilename(report)}"`);
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).send(Buffer.from(pdf));
+  },
 };
+
+function loadReport(req) {
+  const sessionId = parseId(req.params.sessionId, "VALIDATION_ERROR", "ID sesi tidak valid.");
+  const participantId = req.query.participant_id
+    ? parseId(req.query.participant_id, "VALIDATION_ERROR", "ID peserta tidak valid.")
+    : null;
+  return counselorSessionReportService.getReport(req.auth.user.id, sessionId, participantId);
+}

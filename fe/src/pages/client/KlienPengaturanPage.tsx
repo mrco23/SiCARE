@@ -35,31 +35,57 @@ import {
   X,
   KeyRound,
   Save,
+  UserRound,
 } from "lucide-react";
-import { EDUCATION_LEVELS } from "../../constants/registerOptions";
 import {
-  MAX_ADDRESS,
+  EDUCATION_LEVELS,
+  FACULTIES,
+  RELIGIONS,
+  getStudyPrograms,
+  keepStudyProgram,
+  withCurrentOption,
+} from "../../constants/registerOptions";
+import {
   validateClientProfile,
   type ClientProfile,
   type ClientProfileErrors as Errors,
 } from "../../features/client/profile/profileValidation";
+import {
+  BIODATA_MAX_ADDRESS,
+  EMPTY_CLIENT_BIODATA,
+  GENDER_OPTIONS,
+  fromClientBiodataDto,
+  todayIsoDate,
+  toClientBiodataPayload,
+  validateClientBiodata,
+  type ClientBiodataForm,
+} from "../../features/client/profile/clientBiodata";
 
 const INITIAL_PROFILE: ClientProfile = {
-  phone: "081298765432",
-  address: "Jl. Contoh No. 12, Manado",
-  occupation: "Mahasiswa",
-  education: "SMA/Sederajat",
+  phone: "",
 };
 
-const clone = (v: ClientProfile): ClientProfile =>
-  JSON.parse(JSON.stringify(v));
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
+/** Field biodata yang berubah dibanding data tersimpan (hanya itu yang dikirim). */
+function changedBiodata(next: ClientBiodataForm, saved: ClientBiodataForm) {
+  const nextPayload = toClientBiodataPayload(next);
+  const savedPayload = toClientBiodataPayload(saved);
+  return Object.fromEntries(
+    Object.entries(nextPayload).filter(([key, value]) => savedPayload[key as keyof typeof savedPayload] !== value),
+  ) as ReturnType<typeof toClientBiodataPayload>;
+}
 
 export default function KlienPengaturanPage() {
   const { user, profile: authProfile, refreshProfile } = useAuth();
   const profileKey = `sicare_profile_photo_${authProfile?.id || "client"}`;
 
-  const [saved, setSaved] = useState<ClientProfile>(() => clone(INITIAL_PROFILE));
-  const [profile, setProfile] = useState<ClientProfile>(() => clone(INITIAL_PROFILE));
+  const [saved, setSaved] = useState<ClientProfile>(() => ({ phone: authProfile?.phone_e164 || INITIAL_PROFILE.phone }));
+  const [profile, setProfile] = useState<ClientProfile>(() => ({ phone: authProfile?.phone_e164 || INITIAL_PROFILE.phone }));
+  const [savedBiodata, setSavedBiodata] = useState<ClientBiodataForm>(() => clone(EMPTY_CLIENT_BIODATA));
+  const [biodata, setBiodata] = useState<ClientBiodataForm>(() => clone(EMPTY_CLIENT_BIODATA));
+  // Bila biodata gagal dimuat, form dikunci agar penyimpanan tidak menimpa data server dengan nilai kosong.
+  const [biodataLoadError, setBiodataLoadError] = useState("");
 
   const authAvatar = (authProfile as Record<string, unknown> | null)?.avatar_url;
   const initialPhoto: string | null = typeof authAvatar === "string" ? authAvatar : null;
@@ -96,29 +122,24 @@ export default function KlienPengaturanPage() {
 
   const photoInput = useRef<HTMLInputElement>(null);
 
-  const dirty =
-    JSON.stringify(profile) !== JSON.stringify(saved) || photo !== savedPhoto;
+  const profileDirty = JSON.stringify(profile) !== JSON.stringify(saved);
+  const biodataDirty = !biodataLoadError && JSON.stringify(biodata) !== JSON.stringify(savedBiodata);
+  const dirty = profileDirty || biodataDirty || photo !== savedPhoto;
 
-  const errors = useMemo<Errors>(() => validateClientProfile(profile), [profile]);
+  const profileErrors = useMemo<Errors>(() => validateClientProfile(profile), [profile]);
+  const biodataErrors = useMemo(() => validateClientBiodata(biodata), [biodata]);
+  const errors = useMemo(() => ({ ...profileErrors, ...biodataErrors }), [profileErrors, biodataErrors]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    sicareApi
+    const profileRequest = sicareApi
       .getProfile()
       .then((data) => {
         if (!active) return;
         setServerProfile(data);
         const next: ClientProfile = {
           phone: data.phone_e164 || INITIAL_PROFILE.phone,
-          address: INITIAL_PROFILE.address,
-          occupation:
-            data.member_category === "faculty_staff"
-              ? "Dosen / Staf"
-              : data.member_category === "other"
-                ? "Umum"
-                : "Mahasiswa",
-          education: INITIAL_PROFILE.education,
         };
         setSaved(clone(next));
         setProfile(clone(next));
@@ -129,10 +150,26 @@ export default function KlienPengaturanPage() {
       })
       .catch(() => {
         // Fallback to auth profile
-      })
-      .finally(() => {
-        if (active) setLoading(false);
       });
+    const biodataRequest = sicareApi
+      .getBiodata()
+      .then((data) => {
+        if (!active) return;
+        const next = fromClientBiodataDto(data);
+        setSavedBiodata(clone(next));
+        setBiodata(clone(next));
+        setBiodataLoadError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setBiodataLoadError(
+          err instanceof Error ? err.message : "Biodata belum dapat dimuat dari server.",
+        );
+      });
+
+    void Promise.all([profileRequest, biodataRequest]).finally(() => {
+      if (active) setLoading(false);
+    });
 
     return () => {
       active = false;
@@ -150,6 +187,13 @@ export default function KlienPengaturanPage() {
     value: ClientProfile[K],
   ) {
     setProfile((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function updateBiodata<K extends keyof ClientBiodataForm>(
+    key: K,
+    value: ClientBiodataForm[K],
+  ) {
+    setBiodata((prev) => ({ ...prev, [key]: value }));
   }
 
   function closeCropper() {
@@ -278,9 +322,35 @@ export default function KlienPengaturanPage() {
 
     setSaving(true);
     try {
-      await sicareApi.updateProfile({
-        phone_e164: toIndonesianE164(profile.phone) || null,
-      });
+      // Setiap bagian disimpan berurutan; bagian yang sudah dikonfirmasi server langsung
+      // ditandai tersimpan agar kegagalan bagian berikutnya tidak menyembunyikan hasilnya.
+      if (profileDirty) {
+        await sicareApi.updateProfile({
+          phone_e164: toIndonesianE164(profile.phone) || null,
+        });
+        setSaved(clone(profile));
+      }
+
+      if (biodataDirty) {
+        const patch = changedBiodata(biodata, savedBiodata);
+        if (Object.keys(patch).length > 0) {
+          try {
+            const savedDto = await sicareApi.updateBiodata(patch);
+            const next = fromClientBiodataDto(savedDto);
+            setSavedBiodata(clone(next));
+            setBiodata(clone(next));
+          } catch (err) {
+            throw new Error(
+              `${profileDirty ? "Nomor telepon tersimpan, tetapi biodata" : "Biodata"} gagal disimpan: ${
+                err instanceof Error ? err.message : "server tidak merespons."
+              }`,
+              { cause: err },
+            );
+          }
+        } else {
+          setSavedBiodata(clone(biodata));
+        }
+      }
 
       let nextPhotoPath = photo;
       if (photo !== savedPhoto) {
@@ -301,7 +371,6 @@ export default function KlienPengaturanPage() {
       }
 
       await refreshProfile().catch(() => null);
-      setSaved(clone(profile));
       setSavedPhoto(nextPhotoPath);
       setPhoto(nextPhotoPath);
       setShowErrors(false);
@@ -319,6 +388,7 @@ export default function KlienPengaturanPage() {
 
   function discardChanges() {
     setProfile(clone(saved));
+    setBiodata(clone(savedBiodata));
     setPhoto(savedPhoto);
     setShowErrors(false);
     setPhotoError("");
@@ -440,8 +510,6 @@ export default function KlienPengaturanPage() {
             <ReadonlyField label="NIM / NIP" value={nim} />
             <ReadonlyField label="Kategori anggota" value={memberCategoryLabel} />
             <ReadonlyField label="Status akun" value="Aktif" />
-            <ReadonlyField label="Fakultas" value="Teknik" />
-            <ReadonlyField label="Program studi" value="Teknik Informatika" />
             <ReadonlyField label="Email kampus" value={email} wide />
           </dl>
         </Panel>
@@ -450,7 +518,7 @@ export default function KlienPengaturanPage() {
         <Panel
           icon={<Phone className="h-5 w-5" />}
           title="Kontak"
-          forceOpen={showErrors && Object.keys(errors).length > 0}
+          forceOpen={showErrors && Object.keys(profileErrors).length > 0}
           description="Informasi ini dipakai untuk koordinasi jadwal sesi dengan konselor."
         >
           <div className="flex flex-col gap-5">
@@ -469,57 +537,138 @@ export default function KlienPengaturanPage() {
                 WhatsApp ke nomor ini.
               </p>
             </Field>
+          </div>
+        </Panel>
 
-            <Field
-              label="Alamat domisili"
-              required
-              error={showErrors ? errors.address : ""}
-            >
-              <textarea
-                rows={2}
-                maxLength={MAX_ADDRESS}
-                className={inputClass}
-                value={profile.address}
-                onChange={(e) => update("address", e.target.value)}
-              />
-              <p className="mt-1 text-right text-xs text-gray-500">
-                {profile.address.length}/{MAX_ADDRESS}
-              </p>
-            </Field>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                label="Pekerjaan saat ini"
-                required
-                error={showErrors ? errors.occupation : ""}
-              >
-                <input
+        {/* Biodata untuk prefill informed consent */}
+        <Panel
+          icon={<UserRound className="h-5 w-5" />}
+          title="Biodata"
+          forceOpen={showErrors && Object.keys(biodataErrors).length > 0}
+          description="Dipakai untuk mengisi otomatis formulir informed consent saat kamu mengajukan konseling. Kamu tetap bisa memeriksanya sebelum menandatangani."
+        >
+          {biodataLoadError ? (
+            <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+              Biodata belum dapat dimuat ({biodataLoadError}). Muat ulang halaman untuk mencoba lagi; biodata tidak dapat diubah sampai data server berhasil dimuat.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label="Jenis kelamin">
+                  <select
+                    className={inputClass}
+                    value={biodata.gender}
+                    onChange={(e) => updateBiodata("gender", e.target.value as ClientBiodataForm["gender"])}
+                  >
+                    <option value="">Pilih jenis kelamin</option>
+                    {GENDER_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Agama" error={showErrors ? biodataErrors.religion : ""}>
+                  <select
+                    className={inputClass}
+                    value={biodata.religion}
+                    onChange={(e) => updateBiodata("religion", e.target.value)}
+                  >
+                    <option value="">Pilih agama</option>
+                    {withCurrentOption(RELIGIONS, biodata.religion).map((religion) => (
+                      <option key={religion} value={religion}>
+                        {religion}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Tempat lahir" error={showErrors ? biodataErrors.birthplace : ""}>
+                  <input
+                    className={inputClass}
+                    type="text"
+                    maxLength={100}
+                    value={biodata.birthplace}
+                    onChange={(e) => updateBiodata("birthplace", e.target.value)}
+                  />
+                </Field>
+                <Field label="Tanggal lahir" error={showErrors ? biodataErrors.date_of_birth : ""}>
+                  <input
+                    className={inputClass}
+                    type="date"
+                    min="1900-01-01"
+                    max={todayIsoDate()}
+                    value={biodata.date_of_birth}
+                    onChange={(e) => updateBiodata("date_of_birth", e.target.value)}
+                  />
+                </Field>
+                <Field label="Fakultas" error={showErrors ? biodataErrors.faculty : ""}>
+                  <select
+                    className={inputClass}
+                    value={biodata.faculty}
+                    onChange={(e) =>
+                      setBiodata((prev) => ({
+                        ...prev,
+                        faculty: e.target.value,
+                        study_program: keepStudyProgram(e.target.value, prev.study_program),
+                      }))
+                    }
+                  >
+                    <option value="">Pilih fakultas</option>
+                    {withCurrentOption(FACULTIES, biodata.faculty).map((faculty) => (
+                      <option key={faculty} value={faculty}>
+                        {faculty}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Program studi" error={showErrors ? biodataErrors.study_program : ""}>
+                  <select
+                    className={inputClass}
+                    value={biodata.study_program}
+                    disabled={!biodata.faculty}
+                    title={biodata.faculty ? undefined : "Pilih fakultas terlebih dahulu."}
+                    onChange={(e) => updateBiodata("study_program", e.target.value)}
+                  >
+                    <option value="">{biodata.faculty ? "Pilih program studi" : "Pilih fakultas terlebih dahulu"}</option>
+                    {withCurrentOption(getStudyPrograms(biodata.faculty), biodata.study_program).map((program) => (
+                      <option key={program} value={program}>
+                        {program}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Pendidikan terakhir" error={showErrors ? biodataErrors.education : ""}>
+                  <select
+                    className={inputClass}
+                    value={biodata.education}
+                    onChange={(e) => updateBiodata("education", e.target.value)}
+                  >
+                    <option value="">Pilih pendidikan terakhir</option>
+                    {biodata.education && !(EDUCATION_LEVELS as readonly string[]).includes(biodata.education) && (
+                      <option value={biodata.education}>{biodata.education}</option>
+                    )}
+                    {EDUCATION_LEVELS.map((level) => (
+                      <option key={level} value={level}>
+                        {level}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <Field label="Alamat rumah" error={showErrors ? biodataErrors.address : ""}>
+                <textarea
+                  rows={2}
+                  maxLength={BIODATA_MAX_ADDRESS}
                   className={inputClass}
-                  type="text"
-                  value={profile.occupation}
-                  onChange={(e) => update("occupation", e.target.value)}
+                  value={biodata.address}
+                  onChange={(e) => updateBiodata("address", e.target.value)}
                 />
-              </Field>
-
-              <Field
-                label="Pendidikan terakhir"
-                required
-                error={showErrors ? errors.education : ""}
-              >
-                <select
-                  className={inputClass}
-                  value={profile.education}
-                  onChange={(e) => update("education", e.target.value)}
-                >
-                  {EDUCATION_LEVELS.map((level) => (
-                    <option key={level} value={level}>
-                      {level}
-                    </option>
-                  ))}
-                </select>
+                <p className="mt-1 text-right text-xs text-gray-500">
+                  {biodata.address.length}/{BIODATA_MAX_ADDRESS}
+                </p>
               </Field>
             </div>
-          </div>
+          )}
         </Panel>
 
         {/* Ubah kata sandi */}

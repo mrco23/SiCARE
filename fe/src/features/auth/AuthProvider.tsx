@@ -217,6 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {
       emailConfirmationRequired: result.email_confirmation_required,
       profile: registeredProfile,
+      biodataSaved: result.biodata_saved ?? null,
     };
   }, [loadProfile]);
 

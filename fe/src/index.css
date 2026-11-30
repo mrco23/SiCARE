@@ -654,58 +654,9 @@ body {
   }
 }
 
-/* Laporan per sesi konselor: halaman 2 template LMI */
-@page sicare-session {
-  size: A4;
-  margin: 26mm 22mm 20mm;
-
-
-  /* Kosongkan margin box lain agar header/footer browser (judul tab & URL website) tidak tercetak. */
-  @top-left { content: ""; }
-  @top-center { content: ""; }
-  @bottom-left { content: ""; }
-  @bottom-center { content: ""; }
-  @top-right {
-    content: "CONFIDENTIAL";
-    color: #ff0000;
-    font: 700 9pt Arial, Helvetica, sans-serif;
-    border: 3px double #ff0000;
-    width: 34mm;
-    height: 8mm;
-    margin: 9mm 0 5mm auto;
-    vertical-align: middle;
-    text-align: center;
-  }
-
-  @bottom-right {
-    content: "Laporan Bimbingan & Konseling | " counter(page);
-    color: #000;
-    font: 9pt Arial, Helvetica, sans-serif;
-  }
-}
-
 @media print {
   body:has(.report-print-page) .report-print-page > :not(.report-print-only) {
     display: none !important;
-  }
-  body:has(.report-print-page) .report-print-only.rp-session {
-    page: sicare-session;
-  }
-  .rp-session-name {
-    margin-bottom: 3mm;
-    font: 900 17pt "Arial Black", Arial, sans-serif;
-    font-variant: small-caps;
-    text-align: center;
-  }
-  .rp-session-sub {
-    font-weight: 700;
-    text-align: center;
-  }
-  .rp-session-note {
-    min-height: 6mm;
-    padding-left: 12mm;
-    white-space: pre-line;
-    text-align: justify;
   }
 }
 

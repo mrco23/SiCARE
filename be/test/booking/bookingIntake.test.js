@@ -51,12 +51,13 @@ test("clientIntakeAnswersSchema accepts 'other' text in place of a topic", () =>
   assert.equal(result.success, true);
 });
 
-test("intake follows the LMI Google Form: one topic, Ya/Tidak for the self-harm question", () => {
+test("intake topics allow multiple choices from the LMI list; Ya/Tidak for the self-harm question", () => {
   const parse = (patch) => clientIntakeAnswersSchema.safeParse({ ...validIntake, ...patch }).success;
   assert.equal(parse({ topics: ["Relasi bersama pasangan"] }), true);
-  assert.equal(parse({ topics: ["Motivasi", "Relasi keluarga"] }), false, "lebih dari satu topik ditolak");
+  assert.equal(parse({ topics: ["Motivasi", "Relasi keluarga"] }), true, "lebih dari satu topik diterima");
+  assert.equal(parse({ topics: ["Motivasi"], other: "Hal lain" }), true, "topik dan Yang lain sekaligus diterima");
+  assert.equal(parse({ topics: ["Motivasi", "Motivasi"] }), false, "topik duplikat ditolak");
   assert.equal(parse({ topics: ["Kecemasan"] }), false, "topik di luar daftar Google Form ditolak");
-  assert.equal(parse({ topics: ["Motivasi"], other: "Hal lain" }), false, "topik dan Yang lain sekaligus ditolak");
   assert.equal(parse({ selfHarm: "Mungkin" }), false, "pertanyaan bunuh diri hanya Ya/Tidak");
   assert.equal(parse({ selfHarm: "Ya" }), true);
   assert.equal(parse({ distress: "Mungkin" }), true, "pertanyaan lain tetap boleh Mungkin");

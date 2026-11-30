@@ -37,7 +37,7 @@ export interface ApiRequestOptions {
 const DEFAULT_TIMEOUT_MS = 15_000;
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, "");
 const defaultDevelopmentUrl = import.meta.env.DEV
-  ? "http://127.0.0.1:3000/api/v1"
+  ? "http://localhost:3000/api/v1"
   : "";
 
 /**

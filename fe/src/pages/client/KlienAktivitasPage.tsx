@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   CalendarPlus,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileSignature,
@@ -1117,6 +1118,12 @@ export default function KlienAktivitasPage() {
       session.bookingStatus === "waiting_confirmation";
     const canSignConsent =
       session.serverStatus === "scheduled" && !session.consentSigned;
+    const groupConsentButton = renderGroupConsentButton(session);
+    const hasFooterActions =
+      canSignConsent ||
+      Boolean(groupConsentButton) ||
+      session.needsNewSlot ||
+      awaitingConfirmation;
 
     return (
       <article
@@ -1125,67 +1132,63 @@ export default function KlienAktivitasPage() {
           isNext ? "border-[#1e5b3a]/30 shadow-sm" : "border-gray-200"
         }`}
       >
-        {isNext && (
-          <Badge weight="semibold" className="mb-3 bg-[#1e5b3a] text-white">
-            Sesi berikutnya · {countdown(session.start.getTime() - now)}
-          </Badge>
-        )}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {isNext && (
+              <Badge weight="semibold" className="mb-3 bg-[#1e5b3a] text-white">
+                Sesi berikutnya · {countdown(session.start.getTime() - now)}
+              </Badge>
+            )}
 
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            {dateBadge(session.start)}
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-gray-900">
-                {dayLabel(session.start, now)}, {formatTime(session.start)}–
-                {formatTime(session.end)} WITA
-              </p>
-              <p className="truncate text-sm text-gray-700">
-                {session.counselor}
-              </p>
-              <p className="truncate text-xs text-gray-500">
-                {session.service} · {session.room}
-              </p>
+            <div className="flex min-w-0 items-center gap-4">
+              {dateBadge(session.start)}
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-gray-900">
+                  {dayLabel(session.start, now)}, {formatTime(session.start)}–
+                  {formatTime(session.end)} WITA
+                </p>
+                <p className="truncate text-sm text-gray-700">
+                  {session.counselor}
+                </p>
+                <p className="truncate text-xs text-gray-500">
+                  {session.service} · {session.room}
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
-            {canSignConsent && (
+          {session.bookingId && (
+            // Dropdown muncul saat hover (desktop) atau fokus/tap (keyboard & layar sentuh).
+            <div className="group relative shrink-0">
               <button
                 type="button"
-                onClick={() => setConsentSessionId(session.id)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1e5b3a] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#174a2f]"
+                aria-haspopup="menu"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 group-focus-within:bg-red-50"
               >
-                <FileSignature className="h-4 w-4" />
-                Tanda tangan consent
+                Batalkan
+                <ChevronDown className="h-3.5 w-3.5 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
               </button>
-            )}
-            {renderGroupConsentButton(session)}
-            {session.needsNewSlot ? (
-              <button
-                type="button"
-                disabled={!allowed}
-                onClick={() => openReschedule(session.id)}
-                className="rounded-xl border border-[#1e5b3a] px-4 py-2.5 text-sm font-semibold text-[#1e5b3a] transition hover:bg-[#e8f9f0] disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent"
-              >
-                <IconLabel icon={Pencil}>Pilih jadwal pengganti</IconLabel>
-              </button>
-            ) : awaitingConfirmation ? (
-              <span className="rounded-xl bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800">
-                Menunggu konfirmasi konselor
-              </span>
-            ) : null}
-            {session.bookingId && (
-              <button
-                type="button"
-                disabled={Boolean(cancelBlocked)}
-                title={cancelBlocked ?? undefined}
-                onClick={() => openCancel(session)}
-                className="rounded-xl px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-transparent"
-              >
-                Batalkan penjadwalan
-              </button>
-            )}
-          </div>
+              <div className="invisible absolute right-0 top-full z-20 pt-1 opacity-0 transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                <div
+                  role="menu"
+                  className="w-56 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={Boolean(cancelBlocked)}
+                    onClick={() => openCancel(session)}
+                    className="w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-transparent"
+                  >
+                    Batalkan penjadwalan
+                  </button>
+                  {cancelBlocked && (
+                    <p className="px-3 pb-2 text-xs text-gray-500">{cancelBlocked}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {session.needsNewSlot && (
@@ -1216,6 +1219,36 @@ export default function KlienAktivitasPage() {
             meminta jadwal ulang sehingga kamu bisa memilih jadwal pengganti di
             sini.
           </p>
+        )}
+
+        {hasFooterActions && (
+          <div className="mt-4 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+            {session.needsNewSlot ? (
+              <button
+                type="button"
+                disabled={!allowed}
+                onClick={() => openReschedule(session.id)}
+                className="rounded-xl border border-[#1e5b3a] px-4 py-2.5 text-sm font-semibold text-[#1e5b3a] transition hover:bg-[#e8f9f0] disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent"
+              >
+                <IconLabel icon={Pencil}>Pilih jadwal pengganti</IconLabel>
+              </button>
+            ) : awaitingConfirmation ? (
+              <span className="rounded-xl bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800">
+                Menunggu konfirmasi konselor
+              </span>
+            ) : null}
+            {groupConsentButton}
+            {canSignConsent && (
+              <button
+                type="button"
+                onClick={() => setConsentSessionId(session.id)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1e5b3a] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#174a2f]"
+              >
+                <FileSignature className="h-4 w-4" />
+                Tanda tangan consent
+              </button>
+            )}
+          </div>
         )}
       </article>
     );

@@ -92,6 +92,23 @@ function templateForVersion(version) {
 }
 
 /**
+ * Id profil yang valid untuk kolom berkunci asing ke public.profiles (signer_user_id,
+ * actor_user_id). Sesi tamu memakai id peserta sebagai `authUser.id`; id itu dipetakan ke
+ * akun tertaut peserta, atau null bila tamu tidak punya akun.
+ *
+ * @param {any} consent consent dengan relasi booking_participants
+ * @param {{ id?: string | null }} authUser
+ * @returns {string | null}
+ */
+function resolveProfileActorId(consent, authUser) {
+  if (!authUser?.id) return null;
+  if (authUser.id === consent?.booking_participant_id) {
+    return consent.booking_participants?.user_id || consent.signer_user_id || null;
+  }
+  return authUser.id;
+}
+
+/**
  * Records an append-only audit event in public.consent_audit_logs.
  *
  * @param {object} params
@@ -872,8 +889,8 @@ export async function updateDraftConsentIdentity({
     consentId,
     participantId: consent.booking_participant_id,
     bookingId: consent.booking_id,
-    actorUserId: authUser.id,
-    actorType: "user",
+    actorUserId: resolveProfileActorId(consent, authUser),
+    actorType: authUser.id === consent.booking_participant_id ? "guest" : "user",
     eventType: "identity_updated",
     metadata: { fields_updated: Object.keys(identityData) },
   });
@@ -1074,7 +1091,9 @@ export async function signInformedConsent({
   }
 
   // 10. Finalize consent record in PostgreSQL database
-  const signerId = authUser.id;
+  // `signer_user_id` dan `actor_user_id` merujuk ke public.profiles(id). Untuk tamu, authUser.id
+  // adalah id peserta (bukan profil), sehingga dipetakan ke akun tertaut peserta atau null.
+  const signerId = resolveProfileActorId(consent, authUser);
   const updatePayload = {
     status: "signed",
     signed_at: signingDate.toISOString(),
@@ -1126,7 +1145,7 @@ export async function signInformedConsent({
     participantId: consent.booking_participant_id,
     bookingId: consent.booking_id,
     actorUserId: signerId,
-    actorType: "user",
+    actorType: authRole === "guest" ? "guest" : "user",
     eventType: "consent_signed",
     metadata: {
       template_version: consent.consent_statement_version,
@@ -1846,6 +1865,7 @@ export async function getGroupConsentSummary({
  * @param {string} params.rawToken
  * @param {string|null} [params.claimerUserId=null]
  * @param {object|null} [params.claimerProfile=null]
+ * @param {object|null} [params.claimerIdentity=null] consent identity fields from the claimer's own biodata
  * @returns {Promise<{ success: boolean, guestToken: string, consentId: string, participantId: string, bookingId: string, linkedUserId?: string|null, consent: any, participant: any }>}
  */
 export async function claimGuestInvitation({
@@ -1853,6 +1873,7 @@ export async function claimGuestInvitation({
   rawToken,
   claimerUserId = null,
   claimerProfile = null,
+  claimerIdentity = null,
 }) {
   const supa = getClient(supabaseClient);
 
@@ -1974,18 +1995,21 @@ export async function claimGuestInvitation({
   }
 
   if (claimerUserId && claimerProfile && consent && consent.status !== "signed") {
+    // Draft values already on the consent win; otherwise use the claimer's own account biodata.
+    const draft = consent.identity_snapshot || {};
+    const own = claimerIdentity || {};
     const profileSnapshot = {
       full_name: claimerProfile.full_name,
-      nim: claimerProfile.identity_code || consent.identity_snapshot?.nim || null,
+      nim: claimerProfile.identity_code || draft.nim || null,
       phone_e164: claimerProfile.phone_e164,
-      faculty: consent.identity_snapshot?.faculty || null,
-      study_program: consent.identity_snapshot?.study_program || null,
-      birthplace: consent.identity_snapshot?.birthplace || null,
-      date_of_birth: consent.identity_snapshot?.date_of_birth || null,
-      gender: consent.identity_snapshot?.gender || null,
-      religion: consent.identity_snapshot?.religion || null,
-      education: consent.identity_snapshot?.education || null,
-      address: consent.identity_snapshot?.address || null,
+      faculty: draft.faculty || own.faculty || null,
+      study_program: draft.study_program || own.study_program || null,
+      birthplace: draft.birthplace || own.birthplace || null,
+      date_of_birth: draft.date_of_birth || own.date_of_birth || null,
+      gender: draft.gender || own.gender || null,
+      religion: draft.religion || own.religion || null,
+      education: draft.education || own.education || null,
+      address: draft.address || own.address || null,
     };
     await supa
       .from("informed_consents")

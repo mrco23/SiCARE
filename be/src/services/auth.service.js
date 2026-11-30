@@ -4,6 +4,7 @@ import { env } from "../config/env.js";
 import { getSupabaseAdminClient } from "../config/supabase.js";
 import { HttpError } from "../lib/http.js";
 import { writeAudit } from "../lib/audit.js";
+import { saveClientBiodata } from "./clientBiodata.service.js";
 import {
   assertLoginNotLocked,
   clearLoginFailures,
@@ -92,6 +93,24 @@ export function signUpErrorToHttp(error) {
   return new HttpError(400, "REGISTER_FAILED", "Registrasi tidak dapat diproses. Periksa kembali data Anda.");
 }
 
+/**
+ * Saves the optional registration biodata (detail fields only; gender is part of the
+ * profile update). Logs only the error code, never biodata values.
+ * @returns {Promise<{ saved: boolean | null }>} null when no detail field was submitted.
+ */
+export async function saveRegistrationBiodata(admin, userId, biodata) {
+  const { gender: _gender, ...details } = biodata ?? {};
+  const hasDetails = Object.values(details).some((value) => value !== undefined && value !== null);
+  if (!hasDetails) return { saved: null };
+  try {
+    await saveClientBiodata(admin, userId, details);
+    return { saved: true };
+  } catch (error) {
+    console.error("Registration biodata not saved", { code: error?.code ?? "UNKNOWN" });
+    return { saved: false };
+  }
+}
+
 export async function registerUser(input, request) {
   const admin = getSupabaseAdminClient();
   const authClient = getPublicAuthClient();
@@ -130,6 +149,7 @@ export async function registerUser(input, request) {
   if (input.identity_code !== undefined) profilePatch.identity_code = input.identity_code;
   if (input.member_category !== undefined) profilePatch.member_category = input.member_category;
   if (input.phone_e164 !== undefined) profilePatch.phone_e164 = input.phone_e164;
+  if (input.biodata?.gender) profilePatch.gender = input.biodata.gender;
 
   const { data: profile, error: profileError } = await admin
     .from("profiles")
@@ -154,18 +174,24 @@ export async function registerUser(input, request) {
     throw new HttpError(503, "PROFILE_INITIALIZATION_FAILED", "Profil awal gagal disimpan. Silakan coba registrasi kembali.");
   }
 
+  // Biodata is optional convenience data. The account is already valid, so a failed
+  // biodata write does not roll it back; the response reports it so the client can ask
+  // the user to complete the biodata later from the settings page.
+  const biodataResult = await saveRegistrationBiodata(admin, createdUser.id, input.biodata);
+
   await writeAudit({
     actorUserId: createdUser.id,
     action: "auth.register",
     entityType: "profile",
     entityId: createdUser.id,
-    metadata: { role: "client" },
+    metadata: { role: "client", biodata_saved: biodataResult.saved },
   });
 
   return {
     user: { id: createdUser.id, email: createdUser.email },
     session: data.session,
     email_confirmation_required: !data.session,
+    biodata_saved: biodataResult.saved,
   };
 }
 

@@ -2,6 +2,7 @@ export const SAFE_ACTIONS = new Set([
   "auth.register",
   "auth.password_change",
   "profile.update",
+  "profile.biodata_update",
   "booking.create",
   "booking.status",
   "booking.reschedule",
@@ -44,6 +45,8 @@ const SAFE_METADATA_KEYS = new Set([
   "count",
   // ID booking asal untuk "Ajukan jadwal baru" (booking.rebook); bukan data sensitif.
   "source_booking_id",
+  // Registrasi: apakah biodata opsional tersimpan (boolean saja, tanpa nilai biodata).
+  "biodata_saved",
 ]);
 
 /**

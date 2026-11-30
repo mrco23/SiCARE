@@ -14,6 +14,7 @@ export interface AuthContextValue {
   signUp: (input: RegisterRequest) => Promise<{
     emailConfirmationRequired: boolean;
     profile: AuthProfile | null;
+    biodataSaved: boolean | null;
   }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<AuthProfile | null>;

@@ -68,10 +68,11 @@ export function validateClientIntakeForm(
     if (!form[key]) missing.push(key);
   });
 
-  // Pilih tepat satu: satu topik dari daftar, atau "Yang lain" dengan isian teks.
+  // Boleh lebih dari satu: minimal satu topik dari daftar dan/atau "Yang lain".
+  // Bila "Yang lain" dicentang, isian teksnya wajib.
   const hasOther = form.otherOn && form.other.trim().length > 0;
   const topicCount = form.topics.length + (form.otherOn ? 1 : 0);
-  if (topicCount !== 1 || (form.otherOn && !hasOther)) missing.push("topics");
+  if (topicCount === 0 || (form.otherOn && !hasOther)) missing.push("topics");
 
   INTAKE_ESSAY_OPTIONS.forEach(({ key }) => {
     if (!form[key].trim()) missing.push(key);

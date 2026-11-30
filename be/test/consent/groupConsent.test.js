@@ -807,7 +807,11 @@ test("10. Guest participant updates identity and signs consent with independent 
           },
           update(patch) {
             if (patch.identity_snapshot) updatedIdentitySnapshot = patch.identity_snapshot;
-            if (patch.status === "signed") finalStatusUpdated = true;
+            if (patch.status === "signed") {
+              finalStatusUpdated = true;
+              // signer_user_id berkunci asing ke profiles: id peserta tamu tidak boleh dipakai.
+              assert.equal(patch.signer_user_id, null, "Guest signer_user_id must not be the participant id");
+            }
             const returnData = async () => ({
               data: {
                 id: consentId,

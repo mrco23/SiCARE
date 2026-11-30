@@ -9,7 +9,7 @@ export type IntakeEssayKey =
   | "strengths"
   | "weaknesses";
 
-/** Opsi "Masalah yang ingin dibahas" mengikuti Google Form LMI (pilih satu, atau "Yang lain"). */
+/** Opsi "Masalah yang ingin dibahas" mengikuti Google Form LMI; sejak 2026-11-29 boleh lebih dari satu (plus "Yang lain"). */
 export const INTAKE_TOPICS = [
   "Relasi keluarga",
   "Relasi bersama pasangan",

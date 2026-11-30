@@ -39,8 +39,9 @@ export const participantSchema = z.object({
 const intakeAnswerEnum = z.enum(["Ya", "Mungkin", "Tidak"]);
 const intakeEssayField = z.string().trim().min(1).max(1500);
 
-// Sejak 2026-11-24 mengikuti Google Form LMI: pertanyaan bunuh diri hanya Ya/Tidak, dan
-// "Masalah yang ingin dibahas" tepat satu pilihan dari daftar ini, atau "Yang lain" (field other).
+// Sejak 2026-11-24 mengikuti Google Form LMI: pertanyaan bunuh diri hanya Ya/Tidak.
+// Sejak 2026-11-29 "Masalah yang ingin dibahas" boleh lebih dari satu pilihan dari daftar ini
+// dan/atau "Yang lain" (field other); minimal satu wajib, tanpa duplikat.
 // Jawaban lama yang sudah tersimpan tidak divalidasi ulang.
 export const INTAKE_TOPIC_OPTIONS = [
   "Relasi keluarga",
@@ -58,7 +59,7 @@ export const clientIntakeAnswersSchema = z.object({
   substance: intakeAnswerEnum,
   sleep: z.number().int().min(1).max(5),
   finance: z.number().int().min(1).max(5),
-  topics: z.array(z.enum(INTAKE_TOPIC_OPTIONS)).max(1).default([]),
+  topics: z.array(z.enum(INTAKE_TOPIC_OPTIONS)).max(INTAKE_TOPIC_OPTIONS.length).default([]),
   other: z.string().trim().max(80).optional().default(""),
   complaint: intakeEssayField,
   history: intakeEssayField,
@@ -68,11 +69,17 @@ export const clientIntakeAnswersSchema = z.object({
   strengths: intakeEssayField,
   weaknesses: intakeEssayField,
 }).strict().superRefine((input, context) => {
-  const choices = input.topics.length + (input.other.trim() ? 1 : 0);
-  if (choices !== 1) {
+  if (new Set(input.topics).size !== input.topics.length) {
     context.addIssue({
       code: "custom",
-      message: "Pilih tepat satu masalah, atau isi \"Yang lain\".",
+      message: "Masalah yang sama tidak boleh dipilih dua kali.",
+      path: ["topics"],
+    });
+  }
+  if (input.topics.length === 0 && !input.other.trim()) {
+    context.addIssue({
+      code: "custom",
+      message: "Pilih minimal satu masalah, atau isi \"Yang lain\".",
       path: ["topics"],
     });
   }

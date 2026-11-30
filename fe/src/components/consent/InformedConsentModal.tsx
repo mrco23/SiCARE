@@ -14,6 +14,13 @@ import {
 } from "lucide-react";
 import { SignaturePad } from "./SignaturePad";
 import { consentApi } from "../../lib/consentApi";
+import {
+  FACULTIES,
+  RELIGIONS,
+  getStudyPrograms,
+  keepStudyProgram,
+  withCurrentOption,
+} from "../../constants/registerOptions";
 import type { ConsentIdentityDto, InformedConsentDto } from "../../types/api";
 
 /** Consent baru dapat ditandatangani mulai 15 menit sebelum sesi (sama dengan aturan server). */
@@ -130,6 +137,11 @@ export const InformedConsentModal: React.FC<InformedConsentModalProps> = ({
 
   const handleIdentityChange = (field: keyof ConsentIdentityDto, value: string) => {
     setIdentity((prev) => ({ ...prev, [field]: value }));
+  };
+
+  /** Program studi dikosongkan bila tidak termasuk fakultas yang baru dipilih. */
+  const handleFacultyChange = (faculty: string) => {
+    setIdentity((prev) => ({ ...prev, faculty, study_program: keepStudyProgram(faculty, prev.study_program) }));
   };
 
   const handlePreSubmit = (e: React.FormEvent) => {
@@ -341,38 +353,48 @@ export const InformedConsentModal: React.FC<InformedConsentModalProps> = ({
 
                   <div>
                     <label className="block text-slate-600 font-medium mb-1">Fakultas *</label>
-                    <input
-                      type="text"
+                    <select
                       value={identity.faculty}
-                      onChange={(e) => handleIdentityChange("faculty", e.target.value)}
-                      placeholder="Contoh: Fakultas Teknik"
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                      onChange={(e) => handleFacultyChange(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none bg-white disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
                       required
-                    />
+                    >
+                      <option value="">Pilih fakultas</option>
+                      {withCurrentOption(FACULTIES, identity.faculty).map((faculty) => (
+                        <option key={faculty} value={faculty}>{faculty}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
                     <label className="block text-slate-600 font-medium mb-1">Program Studi *</label>
-                    <input
-                      type="text"
+                    <select
                       value={identity.study_program}
                       onChange={(e) => handleIdentityChange("study_program", e.target.value)}
-                      placeholder="Contoh: Teknik Informatika"
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                      disabled={!identity.faculty}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none bg-white disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
                       required
-                    />
+                    >
+                      <option value="">{identity.faculty ? "Pilih program studi" : "Pilih fakultas terlebih dahulu"}</option>
+                      {withCurrentOption(getStudyPrograms(identity.faculty), identity.study_program).map((program) => (
+                        <option key={program} value={program}>{program}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
                     <label className="block text-slate-600 font-medium mb-1">Agama *</label>
-                    <input
-                      type="text"
+                    <select
                       value={identity.religion}
-                      maxLength={50}
                       onChange={(e) => handleIdentityChange("religion", e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none bg-white disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
                       required
-                    />
+                    >
+                      <option value="">Pilih agama</option>
+                      {withCurrentOption(RELIGIONS, identity.religion).map((religion) => (
+                        <option key={religion} value={religion}>{religion}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>

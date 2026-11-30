@@ -26,27 +26,28 @@ import {
   validateGuestCapabilityState,
   verifyGuestCapabilityToken,
 } from "../services/consent.service.js";
+import { biodataToConsentIdentity, loadDetailsForPrefill } from "../services/clientBiodata.service.js";
+import { getSupabaseAdminClient } from "../config/supabase.js";
 
 const uuidSchema = z.string().uuid();
 const claimSchema = z.object({
   token: z.string().trim().min(10).max(128),
 });
 
-const PROFILE_GENDER_TO_CONSENT = { male: "Laki-laki", female: "Perempuan" };
-
 /**
  * Fills empty identity fields of the signer's own participant record from their
- * account profile so the consent form starts pre-filled. Response-only: nothing is
- * written until the client reviews the data and signs.
+ * account profile and biodata (client_profile) so the consent form starts
+ * pre-filled. Response-only: nothing is written until the client reviews the data and signs.
+ * Values already entered on the participant record always win.
  */
-export function prefillParticipantFromProfile(participant, profile) {
+export function prefillParticipantFromProfile(participant, profile, details = null) {
   if (!participant || !profile) return participant;
   const blank = (value) => value === null || value === undefined || String(value).trim() === "";
   const fallback = {
     full_name: profile.full_name,
     nim: profile.identity_code,
-    gender: PROFILE_GENDER_TO_CONSENT[profile.gender] ?? null,
     phone_e164: profile.phone_e164,
+    ...biodataToConsentIdentity(profile, details),
   };
   const next = { ...participant };
   for (const [field, value] of Object.entries(fallback)) {
@@ -106,10 +107,14 @@ export const consentController = {
       authRole: req.auth.profile.app_role,
     });
 
+    // Prefill only the signer's own record, from the signer's own account. In a group
+    // booking each registered member is pre-filled from their own biodata, never the requester's.
     if (fullConsent?.status !== "signed" && fullConsent?.booking_participants?.user_id === authUser.id) {
+      const details = await loadDetailsForPrefill(getSupabaseAdminClient(), authUser.id);
       fullConsent.booking_participants = prefillParticipantFromProfile(
         fullConsent.booking_participants,
         req.auth.profile,
+        details,
       );
     }
 
@@ -279,11 +284,17 @@ export const consentController = {
     const body = parseBody(claimSchema, req.body);
     const claimerUserId = req.auth?.user?.id || null;
     const claimerProfile = req.auth?.profile || null;
+    const claimerDetails = claimerUserId && claimerProfile
+      ? await loadDetailsForPrefill(getSupabaseAdminClient(), claimerUserId)
+      : null;
 
     const result = await claimGuestInvitation({
       rawToken: body.token,
       claimerUserId,
       claimerProfile,
+      claimerIdentity: claimerUserId && claimerProfile
+        ? biodataToConsentIdentity(claimerProfile, claimerDetails)
+        : null,
     });
 
     res.cookie("sicare_guest_token", result.guestToken, {

@@ -15,13 +15,13 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LOGO_PATH = path.resolve(__dirname, "../../assets/kampus.png");
 
-const MM = 72 / 25.4;
+export const MM = 72 / 25.4;
 const PAGE_W = 210 * MM;
 const PAGE_H = 297 * MM;
-const MARGIN = { top: 26 * MM, side: 22 * MM, bottom: 20 * MM };
-const CONTENT_W = PAGE_W - MARGIN.side * 2;
-const BODY_SIZE = 10.5;
-const LINE = BODY_SIZE * 1.45;
+export const MARGIN = { top: 26 * MM, side: 22 * MM, bottom: 20 * MM };
+export const CONTENT_W = PAGE_W - MARGIN.side * 2;
+export const BODY_SIZE = 10.5;
+export const LINE = BODY_SIZE * 1.45;
 const CELL_PAD_X = 2 * MM;
 const CELL_PAD_Y = 1 * MM;
 const BLACK = rgb(0, 0, 0);
@@ -55,7 +55,7 @@ export function longDateWita(date) {
   });
 }
 
-function sessionDate(value) {
+export function sessionDate(value) {
   const [y, m, d] = String(value).split("-").map(Number);
   if (!y || !m || !d) return toPdfText(value);
   return new Date(Date.UTC(y, m - 1, d, 4)).toLocaleDateString("id-ID", {
@@ -67,7 +67,7 @@ function sessionDate(value) {
 }
 
 /** Membungkus teks per kata agar muat pada lebar tertentu. */
-function wrap(text, font, size, width) {
+export function wrap(text, font, size, width) {
   const lines = [];
   for (const paragraph of toPdfText(text).split("\n")) {
     let current = "";
@@ -93,7 +93,7 @@ function wrap(text, font, size, width) {
   return lines;
 }
 
-class ReportLayout {
+export class ReportLayout {
   constructor(doc, fonts) {
     this.doc = doc;
     this.fonts = fonts;
@@ -296,7 +296,7 @@ function drawCover(layout, data, logo) {
   layout.centered("Manado", 15, bold);
 }
 
-function drawStampAndFooter(doc, fonts) {
+export function drawStampAndFooter(doc, fonts, { footerOnCover = false } = {}) {
   const pages = doc.getPages();
   pages.forEach((page, index) => {
     // Stempel CONFIDENTIAL di kanan atas (border ganda), seperti @top-right versi cetak.
@@ -311,7 +311,7 @@ function drawStampAndFooter(doc, fonts) {
     page.drawText(label, { x: x + (w - lw) / 2, y: y + (h - 9) / 2 + 1.5, size: 9, font: fonts.bold, color: RED });
 
     // Sampul (halaman 1) tanpa footer, nomor halaman tetap dihitung dari sampul.
-    if (index === 0) return;
+    if (index === 0 && !footerOnCover) return;
     const footer = `${FOOTER_TEXT} | ${index + 1}`;
     const fw = fonts.regular.widthOfTextAtSize(footer, 9);
     page.drawText(footer, { x: PAGE_W - MARGIN.side - fw, y: MARGIN.bottom / 2 - 3, size: 9, font: fonts.regular, color: BLACK });

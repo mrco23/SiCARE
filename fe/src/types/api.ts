@@ -138,6 +138,22 @@ export interface ProfilePatchApi {
   phone_e164?: string | null;
 }
 
+/** GET/PATCH /profile/biodata (klien): biodata untuk prefill informed consent. */
+export interface ClientBiodataDto {
+  gender: GenderApi | null;
+  birthplace: string | null;
+  date_of_birth: string | null;
+  religion: string | null;
+  address: string | null;
+  faculty: string | null;
+  study_program: string | null;
+  education: string | null;
+  updated_at: string | null;
+}
+
+/** Partial update; null menghapus nilai tersimpan, field yang tidak dikirim tidak berubah. */
+export type ClientBiodataPatchApi = Partial<Omit<ClientBiodataDto, "updated_at">>;
+
 // Counselor profile and availability DTOs
 export interface CounselorProfileDto {
   profile_id: string;

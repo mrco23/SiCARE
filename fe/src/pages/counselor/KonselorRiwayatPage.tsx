@@ -21,7 +21,7 @@ import {
   Search,
   ShieldAlert,
   LockOpen,
-  Printer,
+  Download,
   Save,
 } from "lucide-react";
 import {
@@ -60,12 +60,10 @@ import {
 import { counselorApi } from "../../lib/counselorApi";
 import { formatWitaTime, witaDateKey } from "../../lib/witaTime";
 import { SignedConsentViewerModal } from "../../components/consent/SignedConsentViewerModal";
-import CounselorSessionReportPrint from "../../components/reports/CounselorSessionReportPrint";
 import type {
   BookingRecordBaseDto,
   CounselorHistoryResponseDto,
   CounselorSessionNotesPatchApi,
-  CounselorSessionReportDto,
 } from "../../types/api";
 import { MISSED_SESSION_LABEL } from "../../lib/sessionStatus";
 
@@ -313,8 +311,8 @@ function SessionDetailView({
   onBackClient,
   onOpenConsent,
   onSaveNotes,
-  onPrintReport,
-  printing,
+  onDownloadReport,
+  downloading,
 }: {
   client: Client;
   session: ClientSession;
@@ -324,8 +322,8 @@ function SessionDetailView({
   onBackClient: () => void;
   onOpenConsent: () => void;
   onSaveNotes: (input: CounselorSessionNotesPatchApi) => Promise<boolean>;
-  onPrintReport: (participantId: string | null) => void;
-  printing: boolean;
+  onDownloadReport: (participantId: string | null) => void;
+  downloading: boolean;
 }) {
   const activeTab = NOTE_TABS.find((t) => t.key === tab) ?? NOTE_TABS[0];
   const isCompleted = session.status === "Selesai";
@@ -402,42 +400,42 @@ function SessionDetailView({
           </p>
         </div>
         <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-          <button
-            type="button"
-            onClick={onOpenConsent}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-primary px-3.5 py-2 text-sm font-semibold text-primary hover:bg-primary-soft"
-          >
-            <FileSignature className="h-4 w-4" />
-            Lihat informed consent
-          </button>
-          {isCompleted && (
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              {isGroup && session.participants.length > 0 && (
-                <select
-                  aria-label="Peserta laporan"
-                  value={participantId}
-                  onChange={(e) => setParticipantId(e.target.value)}
-                  className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-                >
-                  {session.participants.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              )}
+          {isCompleted && isGroup && session.participants.length > 0 && (
+            <select
+              aria-label="Peserta laporan"
+              value={participantId}
+              onChange={(e) => setParticipantId(e.target.value)}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+            >
+              {session.participants.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="flex flex-col gap-2 min-[420px]:flex-row sm:items-center">
+            <button
+              type="button"
+              onClick={onOpenConsent}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-primary px-3.5 py-2 text-sm font-semibold text-primary hover:bg-primary-soft min-[420px]:flex-1 sm:flex-none"
+            >
+              <FileSignature className="h-4 w-4" />
+              Lihat informed consent
+            </button>
+            {isCompleted && (
               <button
                 type="button"
-                disabled={printing || notesDirty}
+                disabled={downloading || notesDirty}
                 title={notesDirty ? "Simpan catatan terlebih dahulu" : undefined}
-                onClick={() => onPrintReport(isGroup ? participantId || null : null)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
+                onClick={() => onDownloadReport(isGroup ? participantId || null : null)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50 min-[420px]:flex-1 sm:flex-none"
               >
-                <Printer className="h-4 w-4" />
-                {printing ? "Menyiapkan..." : "Cetak Laporan"}
+                <Download className="h-4 w-4" />
+                {downloading ? "Menyiapkan..." : "Unduh Laporan"}
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
@@ -674,8 +672,7 @@ export default function KonselorRiwayatPage() {
   const [noteTab, setNoteTab] = useState<NoteTab>("konselor");
   const [consentUid, setConsentUid] = useState<string | null>(null);
   const closeConsent = useCallback(() => setConsentUid(null), []);
-  const [report, setReport] = useState<CounselorSessionReportDto | null>(null);
-  const [printing, setPrinting] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   const [pwInput, setPwInput] = useState("");
   const [pwVisible, setPwVisible] = useState(false);
@@ -839,38 +836,43 @@ export default function KonselorRiwayatPage() {
     }
   };
 
-  const printSessionReport = async (
-    sessionUid: string,
+  const downloadSessionReport = async (
+    session: ClientSession,
     participantId: string | null,
   ) => {
     if (!grantToken) return;
-    setPrinting(true);
+    setDownloading(true);
     try {
-      const data = await counselorApi.getSessionReport(
-        sessionUid,
+      const blob = await counselorApi.downloadSessionReportPdf(
+        session.uid,
         participantId,
         grantToken,
       );
-      setReport(data);
+      // Nama berkas memakai kode sesi (tanpa nama klien), sama dengan header dari server.
+      const participantIndex = participantId
+        ? session.participants.findIndex((p) => p.id === participantId)
+        : -1;
+      const suffix =
+        session.format === "Kelompok"
+          ? `-Peserta-${participantIndex >= 0 ? participantIndex + 1 : 1}`
+          : "";
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `Laporan-Sesi-${session.code}${suffix}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Laporan berhasil diunduh.");
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Laporan tidak dapat disiapkan.",
+        err instanceof Error ? err.message : "Laporan tidak dapat diunduh.",
       );
     } finally {
-      setPrinting(false);
+      setDownloading(false);
     }
   };
-
-  useEffect(() => {
-    if (!report) return;
-    const clear = () => setReport(null);
-    window.addEventListener("afterprint", clear);
-    const frame = window.requestAnimationFrame(() => window.print());
-    return () => {
-      window.removeEventListener("afterprint", clear);
-      window.cancelAnimationFrame(frame);
-    };
-  }, [report]);
 
   const fetchHistoryData = useCallback(
     async (token: string) => {
@@ -1099,12 +1101,7 @@ export default function KonselorRiwayatPage() {
   }
 
   return (
-    <PageContainer
-      maxWidth="full"
-      spacing="none"
-      className={report ? "report-print-page" : ""}
-    >
-      {report && <CounselorSessionReportPrint report={report} />}
+    <PageContainer maxWidth="full" spacing="none">
       {hasAccess ? (
         <div className="history-reveal-enter">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-[#064E3B] sm:px-5">
@@ -1352,8 +1349,8 @@ export default function KonselorRiwayatPage() {
               onOpenConsent={() => handleOpenConsent(detailSession.uid)}
               key={detailSession.uid}
               onSaveNotes={(input) => saveSessionNotes(detailSession.uid, input)}
-              onPrintReport={(participantId) => void printSessionReport(detailSession.uid, participantId)}
-              printing={printing}
+              onDownloadReport={(participantId) => void downloadSessionReport(detailSession, participantId)}
+              downloading={downloading}
             />
           ) : (
             <>
