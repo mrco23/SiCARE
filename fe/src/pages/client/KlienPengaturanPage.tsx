@@ -37,7 +37,14 @@ import {
   Save,
   UserRound,
 } from "lucide-react";
-import { EDUCATION_LEVELS } from "../../constants/registerOptions";
+import {
+  EDUCATION_LEVELS,
+  FACULTIES,
+  RELIGIONS,
+  getStudyPrograms,
+  keepStudyProgram,
+  withCurrentOption,
+} from "../../constants/registerOptions";
 import {
   validateClientProfile,
   type ClientProfile,
@@ -562,13 +569,18 @@ export default function KlienPengaturanPage() {
                   </select>
                 </Field>
                 <Field label="Agama" error={showErrors ? biodataErrors.religion : ""}>
-                  <input
+                  <select
                     className={inputClass}
-                    type="text"
-                    maxLength={50}
                     value={biodata.religion}
                     onChange={(e) => updateBiodata("religion", e.target.value)}
-                  />
+                  >
+                    <option value="">Pilih agama</option>
+                    {withCurrentOption(RELIGIONS, biodata.religion).map((religion) => (
+                      <option key={religion} value={religion}>
+                        {religion}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
                 <Field label="Tempat lahir" error={showErrors ? biodataErrors.birthplace : ""}>
                   <input
@@ -590,22 +602,40 @@ export default function KlienPengaturanPage() {
                   />
                 </Field>
                 <Field label="Fakultas" error={showErrors ? biodataErrors.faculty : ""}>
-                  <input
+                  <select
                     className={inputClass}
-                    type="text"
-                    maxLength={100}
                     value={biodata.faculty}
-                    onChange={(e) => updateBiodata("faculty", e.target.value)}
-                  />
+                    onChange={(e) =>
+                      setBiodata((prev) => ({
+                        ...prev,
+                        faculty: e.target.value,
+                        study_program: keepStudyProgram(e.target.value, prev.study_program),
+                      }))
+                    }
+                  >
+                    <option value="">Pilih fakultas</option>
+                    {withCurrentOption(FACULTIES, biodata.faculty).map((faculty) => (
+                      <option key={faculty} value={faculty}>
+                        {faculty}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
                 <Field label="Program studi" error={showErrors ? biodataErrors.study_program : ""}>
-                  <input
+                  <select
                     className={inputClass}
-                    type="text"
-                    maxLength={100}
                     value={biodata.study_program}
+                    disabled={!biodata.faculty}
+                    title={biodata.faculty ? undefined : "Pilih fakultas terlebih dahulu."}
                     onChange={(e) => updateBiodata("study_program", e.target.value)}
-                  />
+                  >
+                    <option value="">{biodata.faculty ? "Pilih program studi" : "Pilih fakultas terlebih dahulu"}</option>
+                    {withCurrentOption(getStudyPrograms(biodata.faculty), biodata.study_program).map((program) => (
+                      <option key={program} value={program}>
+                        {program}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
                 <Field label="Pendidikan terakhir" error={showErrors ? biodataErrors.education : ""}>
                   <select

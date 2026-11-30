@@ -5,7 +5,7 @@ import AuthLayout from "../../components/auth/AuthLayout";
 import { Field, PasswordInput, SelectInput, TextAreaInput, TextInput } from "../../components/auth/FormControls";
 import { CampusEmailInput, PasswordRuleList, PhoneE164Input } from "../../components/shared/AccountInputs";
 import { useToast } from "../../components/shared";
-import { EDUCATION_LEVELS, RELIGIONS } from "../../constants/registerOptions";
+import { EDUCATION_LEVELS, FACULTIES, RELIGIONS, getStudyPrograms, keepStudyProgram } from "../../constants/registerOptions";
 import {
   BIODATA_MAX_ADDRESS,
   EMPTY_CLIENT_BIODATA,
@@ -160,6 +160,12 @@ export default function Register() {
       delete next[key];
       return next;
     });
+  }
+
+  /** Program studi dikosongkan bila tidak termasuk fakultas yang baru dipilih. */
+  function setFaculty(faculty: string) {
+    setBiodataField("faculty", faculty);
+    setBiodataField("study_program", keepStudyProgram(faculty, biodata.study_program));
   }
 
   function focusFirstError() {
@@ -467,26 +473,39 @@ export default function Register() {
                 />
               </Field>
               <Field label="Fakultas" htmlFor="faculty" error={biodataErrors.faculty}>
-                <TextInput
+                <SelectInput
                   id="faculty"
                   name="faculty"
-                  maxLength={100}
-                  placeholder="Contoh: Teknik"
                   value={biodata.faculty}
                   error={biodataErrors.faculty}
-                  onChange={(event) => setBiodataField("faculty", event.target.value)}
-                />
+                  onChange={(event) => setFaculty(event.target.value)}
+                >
+                  <option value="">Pilih fakultas</option>
+                  {FACULTIES.map((faculty) => (
+                    <option key={faculty} value={faculty}>{faculty}</option>
+                  ))}
+                </SelectInput>
               </Field>
-              <Field label="Program studi" htmlFor="studyProgram" error={biodataErrors.study_program}>
-                <TextInput
+              <Field
+                label="Program studi"
+                htmlFor="studyProgram"
+                error={biodataErrors.study_program}
+                hint={biodata.faculty ? undefined : "Pilih fakultas terlebih dahulu."}
+              >
+                <SelectInput
                   id="studyProgram"
                   name="studyProgram"
-                  maxLength={100}
-                  placeholder="Contoh: Teknik Informatika"
                   value={biodata.study_program}
                   error={biodataErrors.study_program}
+                  disabled={!biodata.faculty}
+                  className="disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
                   onChange={(event) => setBiodataField("study_program", event.target.value)}
-                />
+                >
+                  <option value="">Pilih program studi</option>
+                  {getStudyPrograms(biodata.faculty).map((program) => (
+                    <option key={program} value={program}>{program}</option>
+                  ))}
+                </SelectInput>
               </Field>
               <Field label="Pendidikan terakhir" htmlFor="education" error={biodataErrors.education}>
                 <SelectInput
