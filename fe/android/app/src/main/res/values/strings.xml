@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SiCARE</string>
+    <string name="title_activity_main">SiCARE</string>
+    <string name="package_name">com.konseling.sicare</string>
+    <string name="custom_url_scheme">com.konseling.sicare</string>
+</resources>
