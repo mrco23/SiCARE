@@ -22,6 +22,9 @@ const envSchema = z
     HOST: z.string().trim().min(1).default("127.0.0.1"),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     FRONTEND_ORIGINS: z.string().trim().min(1).default("http://localhost:5173,http://127.0.0.1:5173"),
+    // Origin WebView aplikasi mobile (mis. Capacitor Android: https://localhost). Hanya untuk CORS,
+    // tidak dipercaya sebagai base URL tautan email. Aplikasi native tanpa header Origin tidak perlu didaftarkan.
+    MOBILE_ORIGINS: z.preprocess(emptyToUndefined, z.string().trim().optional()),
     SUPABASE_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
     SUPABASE_PUBLISHABLE_KEY: optionalSecret,
     SUPABASE_ANON_KEY: optionalSecret,
@@ -93,11 +96,22 @@ if (!parsed.success) {
 
 const validated = parsed.data;
 
+const splitOrigins = (value) =>
+  (value ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+const frontendOrigins = splitOrigins(validated.FRONTEND_ORIGINS);
+const mobileOrigins = splitOrigins(validated.MOBILE_ORIGINS);
+
 export const env = Object.freeze({
   ...validated,
-  frontendOrigins: validated.FRONTEND_ORIGINS.split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  // Origin web: diizinkan CORS dan dipercaya sebagai base URL tautan konfirmasi/reset password.
+  frontendOrigins,
+  // Origin WebView mobile: hanya diizinkan CORS.
+  mobileOrigins,
+  corsOrigins: [...new Set([...frontendOrigins, ...mobileOrigins])],
   supabaseServerKey: validated.SUPABASE_SECRET_KEY ?? validated.SUPABASE_SERVICE_ROLE_KEY,
   supabaseConfigured: Boolean(
     validated.SUPABASE_URL &&
