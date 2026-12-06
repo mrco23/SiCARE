@@ -1,0 +1,1 @@
+import{tt as e}from"./index-D5MF6KrG.js";function t(e){let t=e.replace(/[\s()-]/g,``).trim();return t?t.startsWith(`0`)?`+62${t.slice(1)}`:t.startsWith(`62`)?`+${t}`:t:null}function n(t){let n={},r=e(t.phone,{required:!0});return r&&(n.phone=r),n}export{n,t};

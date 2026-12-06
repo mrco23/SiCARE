@@ -1,0 +1,1 @@
+var e=!0,t=e?0:480,n=e?1440:960;function r(t){return!e&&(t===0||t===6)}var i=[`Minggu`,`Senin`,`Selasa`,`Rabu`,`Kamis`,`Jumat`,`Sabtu`];function a(e){return r(e)?null:i[e]??null}export{a as i,t as n,r,n as t};
