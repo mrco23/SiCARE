@@ -420,6 +420,8 @@ export async function changeAccountPassword(auth, input) {
 }
 
 const passwordResetCooldowns = new Map();
+// Cooldown per identifier yang diketik (email/NIM/NIP), berlaku juga untuk akun yang tidak ada (QA-12).
+const passwordResetIdentifierCooldowns = new Map();
 const PASSWORD_RESET_COOLDOWN_MS = 60 * 1000;
 /** Sesi pemulihan hanya boleh dipakai untuk mengganti kata sandi dalam 1 jam. */
 const RECOVERY_SESSION_MAX_AGE_MS = 60 * 60 * 1000;
@@ -446,6 +448,19 @@ export function getTrustedPasswordResetUrl(request) {
  */
 export async function requestPasswordReset(input, request) {
   const identifier = input.identifier.trim();
+  const now = Date.now();
+
+  // Checked before the account lookup, so a repeated request gets the same 429 whether or not
+  // the account exists (QA-12). Before, only existing accounts hit the cooldown.
+  const identifierKey = identifier.toLowerCase();
+  const lastRequested = passwordResetIdentifierCooldowns.get(identifierKey);
+  if (lastRequested && now - lastRequested < PASSWORD_RESET_COOLDOWN_MS) {
+    const remainingSeconds = Math.ceil((PASSWORD_RESET_COOLDOWN_MS - (now - lastRequested)) / 1000);
+    throw new HttpError(429, "RATE_LIMITED", `Mohon tunggu ${remainingSeconds} detik sebelum meminta tautan baru.`);
+  }
+  passwordResetIdentifierCooldowns.set(identifierKey, now);
+  pruneCooldowns(passwordResetIdentifierCooldowns, now, PASSWORD_RESET_COOLDOWN_MS);
+
   const admin = getSupabaseAdminClient();
   let email = z.string().email().safeParse(identifier).success ? identifier : null;
 
@@ -464,11 +479,11 @@ export async function requestPasswordReset(input, request) {
   if (!email) return { sent: true, message: PASSWORD_RESET_GENERIC_MESSAGE };
 
   const normalizedEmail = email.toLowerCase();
-  const now = Date.now();
   const lastSent = passwordResetCooldowns.get(normalizedEmail);
   if (lastSent && now - lastSent < PASSWORD_RESET_COOLDOWN_MS) {
-    const remainingSeconds = Math.ceil((PASSWORD_RESET_COOLDOWN_MS - (now - lastSent)) / 1000);
-    throw new HttpError(429, "RATE_LIMITED", `Mohon tunggu ${remainingSeconds} detik sebelum meminta tautan baru.`);
+    // Same account reached through another identifier (e.g. NIM, then email): send nothing, but
+    // answer like any other request so the response does not link the two identifiers.
+    return { sent: true, message: PASSWORD_RESET_GENERIC_MESSAGE };
   }
 
   const { error } = await getPublicAuthClient().auth.resetPasswordForEmail(normalizedEmail, {
@@ -482,12 +497,16 @@ export async function requestPasswordReset(input, request) {
   }
 
   passwordResetCooldowns.set(normalizedEmail, now);
-  if (passwordResetCooldowns.size > 1000) {
-    for (const [key, timestamp] of passwordResetCooldowns.entries()) {
-      if (now - timestamp > PASSWORD_RESET_COOLDOWN_MS) passwordResetCooldowns.delete(key);
-    }
-  }
+  pruneCooldowns(passwordResetCooldowns, now, PASSWORD_RESET_COOLDOWN_MS);
   return { sent: true, message: PASSWORD_RESET_GENERIC_MESSAGE };
+}
+
+/** Drops expired entries once a cooldown map grows past 1000 keys. */
+function pruneCooldowns(map, now, windowMs) {
+  if (map.size <= 1000) return;
+  for (const [key, timestamp] of map.entries()) {
+    if (now - timestamp > windowMs) map.delete(key);
+  }
 }
 
 /**
