@@ -64,6 +64,8 @@ export interface ReportSource {
   description: string;
   /** Peringatan sesi di luar periode terdaftar khusus Admin. */
   showOrphanWarning: boolean;
+  /** Sembunyikan label "Periode: ..." di sebelah tombol refresh pada PageHeader. */
+  hideHeaderPeriod?: boolean;
   load: () => Promise<{
     report: AdminReportDto;
     counseling: AdminCounselingDto[];
@@ -824,12 +826,14 @@ export default function CounselingReportView({
         description={source.description}
         refresh={{ onClick: () => void handleRefresh(), loading }}
         actions={
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="h-4 w-4" />
-              Periode: {periodLabel}
-            </span>
-          </div>
+          source.hideHeaderPeriod ? undefined : (
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="h-4 w-4" />
+                Periode: {periodLabel}
+              </span>
+            </div>
+          )
         }
       />
 

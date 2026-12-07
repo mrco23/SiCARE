@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { AlertTriangle, ArrowRight, CalendarCheck } from "lucide-react";
+import { AlertTriangle, CalendarCheck } from "lucide-react";
 import { PageContainer, PageHeader } from "../../components/shared";
 import { ActivitySummary, CounselorSummary, MetricCards } from "../../components/headlmi/dashboard/DashboardSections";
 import { reportingApi } from "../../lib/reportingApi";
@@ -8,7 +7,6 @@ import type { AdminDashboardDto, AdminReportDto } from "../../types/api";
 import { describeApiError, formatIsoDate, formatIsoDateTime } from "../../features/headlmi/shared/presentation";
 
 export default function KepalaLMIBerandaPage() {
-  const navigate = useNavigate();
   const [dashboard, setDashboard] = useState<AdminDashboardDto | null>(null);
   const [report, setReport] = useState<AdminReportDto | null>(null);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
@@ -101,18 +99,6 @@ export default function KepalaLMIBerandaPage() {
         title="Ringkasan Konseling"
         description="Pantau kondisi layanan dan tindak lanjut utama."
         refresh={{ onClick: refreshAll, loading: refreshing }}
-        actions={
-          <div className="flex flex-col gap-2 self-start sm:flex-row sm:self-auto">
-            <button
-              type="button"
-              onClick={() => navigate("/kepala-lmi/laporan")}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark"
-            >
-              Lihat laporan lengkap
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-        }
       />
 
       {report?.truncated && (

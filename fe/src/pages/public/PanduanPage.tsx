@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   AlurSistem,
@@ -24,14 +24,14 @@ export default function PanduanPage() {
       {/* ============ HERO ============ */}
       <section className="relative isolate overflow-hidden bg-[#E5F3E8] pb-20 pt-20 md:pb-24 md:pt-28">
         {/* dekorasi bintang */}
-        <StarShape className="pointer-events-none absolute right-6 top-24 z-0 h-8 w-8 text-[#B8DCC3] md:right-10" />
-        <StarShape className="pointer-events-none absolute -right-8 top-36 z-0 h-28 w-28 text-[#B8DCC3] md:top-44 md:h-36 md:w-36" />
+        <StarShape className="page-enter-soft [--enter-delay:150ms] pointer-events-none absolute right-6 top-24 z-0 h-8 w-8 text-[#B8DCC3] md:right-10" />
+        <StarShape className="page-enter-soft [--enter-delay:250ms] pointer-events-none absolute -right-8 top-36 z-0 h-28 w-28 text-[#B8DCC3] md:top-44 md:h-36 md:w-36" />
 
         <div className="relative z-20 mx-auto w-[92%] sm:w-[88%] lg:w-[86%]">
-          <h1 className="font-[Montserrat] text-2xl font-extrabold leading-tight text-primary sm:text-3xl lg:text-4xl">
+          <h1 className="page-enter font-[Montserrat] text-2xl font-extrabold leading-tight text-primary sm:text-3xl lg:text-4xl">
             Panduan Lengkap Konseling
           </h1>
-          <p className="mt-5 max-w-3xl text-base leading-relaxed text-slate-800">
+          <p className="page-enter [--enter-delay:120ms] mt-5 max-w-3xl text-base leading-relaxed text-slate-800">
             Informasi lengkap mengenai siapa yang berhak mengakses layanan,
             ragam jenis konseling yang tersedia, serta alur reservasi jadwal
             melalui{" "}
@@ -59,7 +59,7 @@ export default function PanduanPage() {
 
       {/* ============ SIAPA SAJA ============ */}
       <section className="relative mx-auto w-full max-w-7xl px-6 pb-16 pt-20 lg:px-12 md:pb-20 md:pt-24">
-        <div className="mx-auto mb-16 flex max-w-2xl flex-col items-center gap-3 text-center md:mb-20">
+        <div className="page-enter [--enter-delay:280ms] mx-auto mb-16 flex max-w-2xl flex-col items-center gap-3 text-center md:mb-20">
           <span className="inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-brand-accent">
             <span className="h-0.5 w-7 rounded-full bg-brand-gold" />
             Siapa Saja
@@ -78,7 +78,8 @@ export default function PanduanPage() {
           {audiences.map((a, i) => (
             <article
               key={a.title}
-              className="group relative flex flex-col overflow-hidden rounded-[28px] border border-primary-soft bg-white shadow-[0_10px_30px_-18px_rgba(6,78,59,0.28)] transition duration-500 ease-out hover:-translate-y-2 hover:border-[#C4E2CE] hover:shadow-[0_26px_44px_-20px_rgba(6,78,59,0.35)]"
+              style={{ "--enter-delay": `${360 + i * 80}ms` } as CSSProperties}
+              className="page-enter group relative flex flex-col overflow-hidden rounded-[28px] border border-primary-soft bg-white shadow-[0_10px_30px_-18px_rgba(6,78,59,0.28)] transition duration-500 ease-out hover:-translate-y-2 hover:border-[#C4E2CE] hover:shadow-[0_26px_44px_-20px_rgba(6,78,59,0.35)]"
             >
               {/* area visual */}
               <div className="relative flex h-[170px] items-center justify-center overflow-hidden bg-gradient-to-br from-[#E5F3E8] to-[#DCE8DE]">

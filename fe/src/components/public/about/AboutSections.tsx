@@ -33,15 +33,15 @@ export function AboutHero() {
         src="/logo.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute -right-[100px] top-16 w-[320px] max-w-none select-none opacity-15 md:w-[400px] lg:w-[460px]"
+        className="page-enter-soft pointer-events-none absolute -right-[100px] top-16 w-[320px] max-w-none select-none opacity-15 md:w-[400px] lg:w-[460px]"
       />
 
       {/* Dekorasi lingkaran biru di kiri */}
-      <div className="pointer-events-none absolute -left-[60px] top-[62%] h-[180px] w-[180px] rounded-full bg-[#cde2fb]" />
-      <div className="pointer-events-none absolute left-[24px] top-[52%] h-[10px] w-[10px] rounded-full bg-[#cde2fb]" />
+      <div className="page-enter-soft [--enter-delay:150ms] pointer-events-none absolute -left-[60px] top-[62%] h-[180px] w-[180px] rounded-full bg-[#cde2fb]" />
+      <div className="page-enter-soft [--enter-delay:250ms] pointer-events-none absolute left-[24px] top-[52%] h-[10px] w-[10px] rounded-full bg-[#cde2fb]" />
 
       <div className={`relative z-10 ${container}`}>
-        <h1 className="text-center text-[20px] font-bold leading-tight text-primary sm:text-[26px] md:text-[35px]">
+        <h1 className="page-enter text-center text-[20px] font-bold leading-tight text-primary sm:text-[26px] md:text-[35px]">
           Mendampingi Langkah,
           <br />
           Membantu <span className="text-[#d4b82a]">Tumbuh Bersama</span>
@@ -49,7 +49,7 @@ export function AboutHero() {
 
         <div className="mt-10 grid gap-8 md:grid-cols-2">
           {/* Kiri: deskripsi */}
-          <div className="flex flex-col justify-center space-y-4 text-[13px] leading-relaxed text-primary sm:text-[14px] md:text-[17px]">
+          <div className="page-enter [--enter-delay:120ms] flex flex-col justify-center space-y-4 text-[13px] leading-relaxed text-primary sm:text-[14px] md:text-[17px]">
             <p>
               <span className="font-bold"> Lembaga Misi & Identitas </span>
               <span className="">Divisi Bimbingan dan Konseling (BK)</span>{" "}
@@ -68,7 +68,7 @@ export function AboutHero() {
           </div>
 
           {/* Kanan: kartu */}
-          <div className="relative mx-auto flex h-full w-full max-w-[320px] flex-col rounded-[16px] bg-white p-5 shadow-[0_12px_30px_rgba(46,154,95,0.2)] sm:p-6">
+          <div className="page-enter [--enter-delay:240ms] relative mx-auto flex h-full w-full max-w-[320px] flex-col rounded-[16px] bg-white p-5 shadow-[0_12px_30px_rgba(46,154,95,0.2)] sm:p-6">
             {/* Garis aksen hijau tua di kiri */}
             <div className="absolute bottom-6 left-0 top-16 w-[4px] rounded-r-full bg-primary" />
 

@@ -13,6 +13,7 @@ const HEAD_LMI_REPORT_SOURCE: ReportSource = {
   description:
     "Ringkasan sesi, pembatalan, dan distribusi layanan per konselor berdasarkan periode akademik.",
   showOrphanWarning: false,
+  hideHeaderPeriod: true,
   async load() {
     const [report, counseling, periods, publicCounselors, feedback] =
       await Promise.all([

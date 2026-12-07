@@ -336,6 +336,35 @@ body {
   }
 }
 
+/* Transisi pembuka halaman publik (Tentang Kami, Panduan). Animasi CSS hanya berjalan
+   sekali saat elemen dipasang, jadi muncul setiap halaman dibuka dan tidak terulang saat scroll.
+   Atur urutan dengan --enter-delay. Keyframe tanpa `to` agar berakhir di nilai asli elemen
+   (mis. logo latar tetap di opacity-15). */
+.page-enter {
+  animation: page-enter 600ms cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0ms) backwards;
+}
+.page-enter-soft {
+  animation: page-enter-soft 900ms ease-out var(--enter-delay, 0ms) backwards;
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes page-enter-soft {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .page-enter-soft {
+    animation: none;
+  }
+}
+
 @keyframes session-loading {
   0% {
     left: -35%;
