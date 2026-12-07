@@ -270,6 +270,72 @@ body {
   }
 }
 
+/* Mood Tracker: transisi pembuka ⇄ formulir (lihat features/public/mood/moodPageTransition.ts).
+   Maskot memakai view-transition-name yang sama di kedua halaman sehingga browser
+   menganimasikan posisi & ukurannya (terbang ke kepala formulir, dan balik saat "Kembali"). Aturan root di
+   bawah hanya berlaku saat document.startViewTransition dipanggil, dan saat ini hanya
+   alur Mood Tracker yang memanggilnya. */
+.mood-mascot-vt {
+  view-transition-name: mood-mascot;
+}
+.mood-mascot-launch {
+  animation: mood-mascot-launch 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes mood-mascot-launch {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-14px) scale(1.06);
+  }
+  65% {
+    transform: translateY(2px) scale(0.98);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+::view-transition-group(mood-mascot) {
+  animation-duration: 700ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+::view-transition-old(root) {
+  animation: 220ms ease-in both mood-page-out;
+}
+::view-transition-new(root) {
+  animation: 380ms ease-out 120ms both mood-page-in;
+}
+@keyframes mood-page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes mood-page-in {
+  from {
+    opacity: 0;
+  }
+}
+.mood-check-enter {
+  animation: mood-check-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 80ms) backwards;
+}
+@keyframes mood-check-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mood-mascot-launch,
+  .mood-check-enter {
+    animation: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 @keyframes session-loading {
   0% {
     left: -35%;

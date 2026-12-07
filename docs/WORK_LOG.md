@@ -3651,3 +3651,31 @@ Menyusun Architectural Decision Record (ADR) dan dokumen evaluasi mendalam (*Spi
 - **Pemeriksaan (variabel Supabase/Fonnte dikosongkan):** be `npm run check` PASS (90 file); be `npm test` 444 test: 443 PASS, 1 FAIL baseline `test/admin/heroMotivations.test.js`, 0 TODO; Alur 6a–6b PASS. eslint file yang diubah: 0 error. Grant di database NOT RUN (migrasi belum diterapkan). Callback Fonnte nyata NOT RUN.
 - **Dokumentasi:** laporan audit (QA-15, QA-16, rencana perbaikan, lampiran Alur 6), `PROJECT_STATUS.md` (baris audit dan butir 5f migrasi tertunda), `FONNTE_WHATSAPP_INTEGRATION.md`.
 - **Langkah lanjut:** terapkan migrasi QA-15 bersama sinkronisasi migrasi QA-03 setelah cek status remote dan instruksi pengguna. Item wajib non-kode lain: env Vercel (QA-01), UU PDP (QA-02), backup/restore. Item kode yang tidak memblokir: QA-06/QA-07, QA-10, QA-13, QA-17.
+
+## 2026-12-07 — Cek status migrasi production (hanya baca)
+
+- **Permintaan pengguna:** cek status migrasi remote sebagai persiapan menerapkan migrasi QA-15.
+- **Perintah (tanpa penulisan):** `npx supabase migration list --remote` dan `npx supabase db push --dry-run --remote --skip-vault` terhadap project tertaut `tfzgztrvonkqsqmesmjy` (production). `npx` memasang Supabase CLI 3.5.0; versi ini menarget database lokal secara default, sehingga perintah pertama tanpa `--remote` gagal tersambung ke `127.0.0.1:54322` dan tidak menyentuh production.
+- **Hasil:** 38 migrasi lokal; 37 (sampai `20261130120000`) cocok dengan riwayat remote. Hanya `20261207120000_sicare_restrict_claim_invitation_rpc.sql` (QA-15) yang tertunda, dan dry-run push hanya akan mengirim file ini.
+- **Koreksi dokumentasi:** `PROJECT_STATUS.md` masih menandai `20261116120000`, `20261117120000`, `20261119120000`, `20261124120000`, dan `20261128150000` "belum diterapkan"; semuanya sudah ada di production, jadi catatan itu diperbarui. Butir 5f memuat hasil cek. Laporan audit QA-03 diberi catatan bahwa migrasi database sudah sinkron; redeploy backend dan smoke test belum diverifikasi.
+- **Tidak dilakukan:** migrasi QA-15 belum diterapkan; hak eksekusi RPC di production belum diperiksa langsung.
+- **Langkah lanjut:** terapkan `20261207120000` atas instruksi pengguna (`npx supabase db push --remote`), lalu pastikan RPC klaim tidak dapat dipanggil role `authenticated`. Untuk QA-03 tersisa: pastikan backend yang ter-deploy adalah versi terbaru dan jalankan smoke test.
+
+## 2026-12-07 — Transisi halaman Mood Tracker ke formulir
+
+- **Permintaan pengguna:** tambah transisi saat tombol "Ayo cek mood kamu sekarang" membuka formulir Mood Tracker; pengguna memilih gabungan "maskot ikut pindah" + "jeda reaksi maskot".
+- **Perubahan (frontend saja, route `/mood-tracker` → `/mood-tracker/cek` tidak berubah):**
+  - `fe/src/pages/public/MoodTrackerPage.tsx`: klik tombol menyalakan state `launching` (maskot `excited`, balon "Oke, siap-siap ya!", lompatan CSS `mood-mascot-launch`, tombol `aria-busy`) sambil memuat file halaman formulir. Setelah 600 ms dan file termuat (maks. 2 detik), `document.startViewTransition` menjalankan `flushSync(navigate)` lalu menunggu `[data-mood-check-page]` ada di DOM. Penantian memakai `setTimeout`, bukan `requestAnimationFrame`, karena rAF tertahan selama callback view transition (versi awal dengan rAF timeout 4 detik di Chrome). Tanpa dukungan API atau dengan `prefers-reduced-motion`, langsung `navigate`.
+  - `fe/src/pages/public/MoodCheckPage.tsx`: maskot kecil (pose wave) di kanan kepala halaman sebagai tujuan animasi; kepala, progress, dan kartu pertanyaan memakai animasi masuk bertahap `mood-check-enter`.
+  - `fe/src/index.css`: `view-transition-name: mood-mascot` (`.mood-mascot-vt`), durasi/easing grup maskot 700 ms, crossfade root, keyframe lompatan dan animasi masuk, serta penonaktifan semuanya untuk `prefers-reduced-motion`. Saat ini hanya alur ini yang memanggil `startViewTransition`.
+- **Pemeriksaan:** fe `npm run build` PASS (peringatan ukuran chunk baseline); `npx tsc -b` PASS; `npm run lint` PASS. Browser (dev server, Chromium pane): transisi siap tanpa timeout, pseudo-element `::view-transition-group(mood-mascot)` dan `(root)` teranimasi, maskot mendarat di kepala formulir (112 px), scroll di atas, tanpa error konsol; jalur reduced-motion (matchMedia dioverride) langsung pindah tanpa view transition; tata letak kepala formulir di 375 px dicek. Durasi nyata dan kelancaran NOT MEASURED karena pane uji hanya merender ±2 fps. Safari/Firefox NOT RUN.
+- **Langkah lanjut (opsional):** animasi balik saat tombol "Kembali"; uji di perangkat mobile nyata.
+
+## 2026-12-07 — Animasi balik "Kembali" Mood Tracker
+
+- **Permintaan pengguna:** tambahkan animasi balik untuk tautan "Kembali" di formulir Mood Tracker (lanjutan entri transisi sebelumnya).
+- **Perubahan:**
+  - `fe/src/features/public/mood/moodPageTransition.ts` (baru): `canAnimateMoodTransition`, `preloadWithLimit` (maks. 2 detik), dan `runMoodPageTransition` (view transition + `flushSync(navigate)` + tunggu selector halaman tujuan via `setTimeout`). Logika yang sebelumnya ada di `MoodTrackerPage.tsx` dipindahkan ke sini tanpa perubahan perilaku.
+  - `fe/src/pages/public/MoodCheckPage.tsx`: `onClick` pada `<Link to="/mood-tracker">` memuat halaman pembuka lalu menjalankan transisi balik; maskot di kepala formulir terbang kembali ke hero. Tanpa jeda reaksi. Klik tengah/dengan Ctrl/Meta/Shift/Alt, browser tanpa View Transitions, dan `prefers-reduced-motion` memakai navigasi Link biasa. Klik ganda diabaikan.
+  - `fe/src/pages/public/MoodTrackerPage.tsx`: memakai helper bersama dan menandai root dengan `data-mood-intro-page`.
+- **Pemeriksaan:** fe `npx tsc -b` PASS, `npm run lint` PASS, `npm run build` PASS. Browser (dev server): arah maju tetap berjalan; arah balik memanggil `startViewTransition`, halaman pembuka muncul di DOM +125 ms, grup `mood-mascot` dan `root` teranimasi, maskot berubah dari 80 px (kepala formulir) ke 176 px (hero), tanpa error konsol. Catatan: uji pertama gagal karena dev server Vite menyajikan hasil transform lama (watcher melewatkan satu edit); setelah file di-touch, kode yang disajikan sesuai. Tombol back browser tidak dianimasikan. Kelancaran di perangkat nyata dan Safari/Firefox NOT RUN.

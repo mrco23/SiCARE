@@ -1,6 +1,6 @@
 import Badge from "../../components/shared/Badge";
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, RotateCcw } from "lucide-react";
 import AuthBackground from "../../components/auth/AuthBackground";
 import AnimatedMascot from "../../components/mood/AnimatedMascot";
@@ -10,6 +10,14 @@ import {
   questions,
   type MoodResult,
 } from "../../features/public/mood/moodAssessment";
+import {
+  MOOD_INTRO_PAGE_SELECTOR,
+  canAnimateMoodTransition,
+  preloadWithLimit,
+  runMoodPageTransition,
+} from "../../features/public/mood/moodPageTransition";
+
+const INTRO_PATH = "/mood-tracker";
 
 /** Kartu hasil di bagian atas formulir, dengan ekspresi maskot sesuai mood. */
 function MoodResultCard({ mood, onRestart }: { mood: MoodResult; onRestart: () => void }) {
@@ -63,6 +71,34 @@ function MoodResultCard({ mood, onRestart }: { mood: MoodResult; onRestart: () =
 }
 
 export default function MoodCheckPage() {
+  const navigate = useNavigate();
+  const leaving = useRef(false);
+  const unmounted = useRef(false);
+
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+    };
+  }, []);
+
+  /**
+   * "Kembali" dengan animasi balik: maskot di kepala formulir terbang kembali ke halaman pembuka.
+   * Klik dengan tombol pengubah (tab baru, dsb.), browser tanpa View Transitions, dan
+   * `prefers-reduced-motion` tetap memakai perilaku Link biasa.
+   */
+  const goBackToIntro = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!canAnimateMoodTransition()) return;
+    event.preventDefault();
+    if (leaving.current) return;
+    leaving.current = true;
+    void preloadWithLimit(() => import("./MoodTrackerPage")).then(() => {
+      if (unmounted.current) return;
+      runMoodPageTransition(() => navigate(INTRO_PATH), MOOD_INTRO_PAGE_SELECTOR);
+    });
+  };
+
   const [answers, setAnswers] = useState<(number | null)[]>(() => new Array(questions.length).fill(null));
   const [showResult, setShowResult] = useState(false);
 
@@ -96,36 +132,43 @@ export default function MoodCheckPage() {
   };
 
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-bg">
+    <div data-mood-check-page className="relative min-h-dvh overflow-hidden bg-bg">
       <AuthBackground />
 
       <div className="relative z-10 mx-auto w-[92%] max-w-5xl pb-20 pt-24 md:pt-28">
         {/* Kepala halaman */}
-        <div className="flex flex-col gap-3">
-          <Link
-            to="/mood-tracker"
-            className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Kembali
-          </Link>
-          <span className="inline-flex w-fit items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-accent">
-            <span className="h-0.5 w-5 rounded-full bg-brand-gold" />
-            SiCARE Mood Check
-          </span>
-          <h1 className="font-[Montserrat] text-2xl font-extrabold leading-tight text-[#111] sm:text-3xl">
-            Cek <span className="text-primary">mood kamu</span> sekarang
-          </h1>
-          <p className="text-sm text-[#3b4a44] sm:text-base">
-            Pilih jawaban yang paling sesuai dengan kondisimu saat ini. Tidak ada jawaban benar atau salah.
-          </p>
+        <div className="mood-check-enter flex items-end justify-between gap-4">
+          <div className="flex flex-col gap-3">
+            <Link
+              to={INTRO_PATH}
+              onClick={goBackToIntro}
+              className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Kembali
+            </Link>
+            <span className="inline-flex w-fit items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-accent">
+              <span className="h-0.5 w-5 rounded-full bg-brand-gold" />
+              SiCARE Mood Check
+            </span>
+            <h1 className="font-[Montserrat] text-2xl font-extrabold leading-tight text-[#111] sm:text-3xl">
+              Cek <span className="text-primary">mood kamu</span> sekarang
+            </h1>
+            <p className="text-sm text-[#3b4a44] sm:text-base">
+              Pilih jawaban yang paling sesuai dengan kondisimu saat ini. Tidak ada jawaban benar atau salah.
+            </p>
+          </div>
+          {/* Maskot pendamping: tujuan animasi "terbang" dari halaman pembuka. */}
+          <div className="mood-mascot-vt w-20 shrink-0 sm:w-24 md:w-28">
+            <AnimatedMascot />
+          </div>
         </div>
 
         {/* Hasil di atas formulir */}
         {showResult && mood && <MoodResultCard mood={mood} onRestart={restart} />}
 
         {/* Progress sticky di bawah navbar */}
-        <div className="sticky top-16 z-40 mt-6 rounded-2xl border border-[#e2eee8] bg-white/95 px-4 py-3.5 shadow-[0_6px_18px_-12px_rgba(6,78,59,0.25)] backdrop-blur md:top-20">
+        <div className="mood-check-enter sticky top-16 z-40 mt-6 rounded-2xl border border-[#e2eee8] bg-white/95 px-4 py-3.5 shadow-[0_6px_18px_-12px_rgba(6,78,59,0.25)] backdrop-blur md:top-20">
           <div className="flex items-center justify-between text-xs text-gray-600 sm:text-sm">
             <span>
               <strong className="font-bold text-primary">{done}</strong> dari {total} pertanyaan terjawab
@@ -159,7 +202,8 @@ export default function MoodCheckPage() {
             return (
               <div
                 key={qi}
-                className={`relative overflow-hidden rounded-2xl border-[1.5px] bg-white py-4 pl-6 pr-4 transition-all duration-200 sm:py-5 sm:pl-7 sm:pr-5 ${
+                style={{ "--enter-delay": `${Math.min(qi, 4) * 70 + 140}ms` } as CSSProperties}
+                className={`mood-check-enter relative overflow-hidden rounded-2xl border-[1.5px] bg-white py-4 pl-6 pr-4 transition-all duration-200 sm:py-5 sm:pl-7 sm:pr-5 ${
                   answered ? "border-[#bfe6d3] shadow-[0_8px_20px_-14px_rgba(6,78,59,0.35)]" : "border-[#e2eee8]"
                 }`}
               >

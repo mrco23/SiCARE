@@ -1,17 +1,65 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Clock3, ShieldCheck, Sparkles } from "lucide-react";
 import { moodResults } from "../../features/public/mood/moodAssessment";
+import {
+  MOOD_CHECK_PAGE_SELECTOR,
+  canAnimateMoodTransition,
+  preloadWithLimit,
+  runMoodPageTransition,
+} from "../../features/public/mood/moodPageTransition";
 import AnimatedMascot from "../../components/mood/AnimatedMascot";
 import { MoodResultIcon } from "../../components/mood/MoodIcons";
+
+const CHECK_PATH = "/mood-tracker/cek";
+/** Lama maskot bereaksi ("siap-siap") sebelum berpindah ke formulir. */
+const LAUNCH_DELAY_MS = 600;
 
 /** Halaman pembuka Mood Tracker. Pertanyaan dan hasil ada di halaman /mood-tracker/cek. */
 export default function MoodTrackerPage() {
   const navigate = useNavigate();
   const [ctaActive, setCtaActive] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  const launchTimer = useRef<number | undefined>(undefined);
+  const unmounted = useRef(false);
+
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+      window.clearTimeout(launchTimer.current);
+    };
+  }, []);
+
+  /**
+   * Maskot bereaksi sebentar, lalu "terbang" ke posisinya di halaman formulir lewat
+   * View Transitions API. Browser tanpa dukungan atau pengguna dengan
+   * `prefers-reduced-motion` langsung berpindah halaman tanpa animasi.
+   */
+  const startCheck = () => {
+    if (launching) return;
+    if (!canAnimateMoodTransition()) {
+      navigate(CHECK_PATH);
+      return;
+    }
+
+    setLaunching(true);
+    // Kode halaman formulir dimuat bersamaan dengan reaksi maskot, supaya snapshot lama
+    // tidak membeku lama saat menunggu file halaman.
+    const pageLoaded = preloadWithLimit(() => import("./MoodCheckPage"));
+    const reacted = new Promise<void>((resolve) => {
+      launchTimer.current = window.setTimeout(resolve, LAUNCH_DELAY_MS);
+    });
+    void Promise.all([pageLoaded, reacted]).then(() => {
+      if (unmounted.current) return;
+      runMoodPageTransition(() => navigate(CHECK_PATH), MOOD_CHECK_PAGE_SELECTOR);
+    });
+  };
+
+  const mascotExcited = ctaActive || launching;
 
   return (
-    <div className="overflow-x-clip bg-white">
+    <div data-mood-intro-page className="overflow-x-clip bg-white">
       <div className="mx-auto w-[92%] pb-20 pt-16 sm:w-[88%] md:pt-24 lg:w-[86%]">
         <section
           aria-labelledby="mood-intro-title"
@@ -65,7 +113,8 @@ export default function MoodTrackerPage() {
             <div>
               <button
                 type="button"
-                onClick={() => navigate("/mood-tracker/cek")}
+                onClick={startCheck}
+                aria-busy={launching}
                 onMouseEnter={() => setCtaActive(true)}
                 onMouseLeave={() => setCtaActive(false)}
                 onFocus={() => setCtaActive(true)}
@@ -80,10 +129,12 @@ export default function MoodTrackerPage() {
 
           <div className="relative order-first mx-auto w-44 sm:w-52 md:order-last md:w-full md:max-w-[280px]">
             <div className="absolute left-1/2 top-0 z-10 w-max max-w-[220px] -translate-x-1/2 rounded-2xl border border-[#e2eee8] bg-white px-3.5 py-2 text-center text-xs font-bold text-primary shadow-md sm:text-sm md:-left-6 md:-top-1 md:-translate-y-full md:translate-x-0">
-              {ctaActive ? "Yuk, mulai sekarang!" : "Hai! Gimana mood kamu hari ini?"}
+              {launching ? "Oke, siap-siap ya!" : ctaActive ? "Yuk, mulai sekarang!" : "Hai! Gimana mood kamu hari ini?"}
               <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-b border-r border-[#e2eee8] bg-white" />
             </div>
-            <AnimatedMascot excited={ctaActive} className="mt-16 md:mt-10" />
+            <div className={`mood-mascot-vt mt-16 md:mt-10 ${launching ? "mood-mascot-launch" : ""}`}>
+              <AnimatedMascot excited={mascotExcited} />
+            </div>
           </div>
         </section>
       </div>
