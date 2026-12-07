@@ -223,7 +223,7 @@ test("7. signInformedConsent rejects unaccepted agreement checkbox", async () =>
         signatureBuffer: SAMPLE_PNG_BUFFER,
         agreementAccepted: false, // Unaccepted!
       }),
-    /agreement checkbox.*wajib disetujui secara eksplisit/
+    { status: 400, code: "AGREEMENT_REQUIRED" }
   );
 });
 
@@ -434,7 +434,7 @@ test("10. updateDraftConsentIdentity throws when attempting to modify signed or 
         authUser: { id: "user-1" },
         identityData: { full_name: "Nama Baru" },
       }),
-    /SIGNED_CONSENT_EVIDENCE_IMMUTABLE/
+    { status: 409, code: "CONSENT_ALREADY_SIGNED" }
   );
 
   const revokedConsent = {
@@ -468,7 +468,7 @@ test("10. updateDraftConsentIdentity throws when attempting to modify signed or 
         authUser: { id: "user-1" },
         identityData: { full_name: "Nama Baru" },
       }),
-    /REVOKED_CONSENT_IS_FINAL/
+    { status: 403, code: "CONSENT_REVOKED" }
   );
 });
 

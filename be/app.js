@@ -19,7 +19,8 @@ import consentRoutes from "./src/routes/consent.routes.js";
 import internalRoutes from "./src/routes/internal.routes.js";
 
 const app = express();
-const allowedOrigins = new Set(env.frontendOrigins);
+// FRONTEND_ORIGINS (web) + MOBILE_ORIGINS (WebView mobile). Keduanya dicocokkan persis, tanpa wildcard.
+const allowedOrigins = new Set(env.corsOrigins);
 
 app.disable("x-powered-by");
 app.use(helmet());
@@ -36,7 +37,7 @@ app.use(
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     // Cookie sesi tamu consent (sicare_guest_token) dikirim FE dengan credentials "include",
     // sehingga browser mensyaratkan Access-Control-Allow-Credentials: true. Origin tetap
-    // dibatasi ke daftar FRONTEND_ORIGINS (bukan wildcard).
+    // dibatasi ke daftar FRONTEND_ORIGINS + MOBILE_ORIGINS (bukan wildcard).
     credentials: true,
     allowedHeaders: [
       "Content-Type",

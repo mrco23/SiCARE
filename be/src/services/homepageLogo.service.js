@@ -3,6 +3,7 @@ import { env } from "../config/env.js";
 import { getSupabaseAdminClient, isSupabaseConfigured } from "../config/supabase.js";
 import { HttpError, supabaseError } from "../lib/http.js";
 import { writeAudit } from "../lib/audit.js";
+import { matchesImageMime } from "../lib/imageSignature.js";
 
 /*
  * Logo Lasallian DNA di home page (migrasi 20261115150000).
@@ -29,19 +30,6 @@ const supa = () => {
   return getSupabaseAdminClient();
 };
 
-function isPng(buffer) {
-  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  return buffer.length >= 8 && sig.every((byte, i) => buffer[i] === byte);
-}
-
-function isWebp(buffer) {
-  return (
-    buffer.length >= 12 &&
-    buffer.toString("ascii", 0, 4) === "RIFF" &&
-    buffer.toString("ascii", 8, 12) === "WEBP"
-  );
-}
-
 /** Mengurai data URL gambar dan memastikan formatnya benar-benar PNG atau WebP. */
 export function parseLogoDataUrl(dataUrl) {
   const match = /^data:(image\/(?:png|webp));base64,(.+)$/is.exec(String(dataUrl).trim());
@@ -56,8 +44,7 @@ export function parseLogoDataUrl(dataUrl) {
   if (buffer.length > HOMEPAGE_LOGO_MAX_BYTES) {
     throw new HttpError(400, "LOGO_TOO_LARGE", "Ukuran logo maksimal 1 MB.");
   }
-  const contentMatches = mimeType === "image/png" ? isPng(buffer) : isWebp(buffer);
-  if (!contentMatches) {
+  if (!matchesImageMime(buffer, mimeType)) {
     throw new HttpError(400, "INVALID_LOGO_FORMAT", "Isi file tidak sesuai dengan format PNG atau WebP.");
   }
   return { mimeType, buffer, ext: mimeType === "image/png" ? "png" : "webp" };

@@ -16,12 +16,19 @@ const booleanFromEnv = (defaultValue) =>
 
 const envSchema = z
   .object({
-    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    // Fail-closed (QA-01): NODE_ENV kosong/tidak di-set diperlakukan sebagai production, sehingga
+    // kunci, secret webhook, dan cookie Secure tetap wajib. Mode longgar harus dipilih eksplisit.
+    NODE_ENV: z.preprocess(emptyToUndefined, z.enum(["development", "test", "production"]).default("production")),
+    // Variabel sistem Vercel (production | preview | development); dipakai hanya sebagai pengaman.
+    VERCEL_ENV: z.preprocess(emptyToUndefined, z.string().trim().optional()),
     // Aturan operasional jadwal (hari kerja). development = semua hari & 24 jam untuk uji.
     APP_ENV: z.preprocess(emptyToUndefined, z.enum(["development", "production"]).default("production")),
     HOST: z.string().trim().min(1).default("127.0.0.1"),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     FRONTEND_ORIGINS: z.string().trim().min(1).default("http://localhost:5173,http://127.0.0.1:5173"),
+    // Origin WebView aplikasi mobile (mis. Capacitor Android: https://localhost). Hanya untuk CORS,
+    // tidak dipercaya sebagai base URL tautan email. Aplikasi native tanpa header Origin tidak perlu didaftarkan.
+    MOBILE_ORIGINS: z.preprocess(emptyToUndefined, z.string().trim().optional()),
     SUPABASE_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
     SUPABASE_PUBLISHABLE_KEY: optionalSecret,
     SUPABASE_ANON_KEY: optionalSecret,
@@ -64,6 +71,16 @@ const envSchema = z
       });
     }
 
+    // Deployment production Vercel tidak boleh berjalan dalam mode longgar, mis. karena isi
+    // .env.example (NODE_ENV=development) ikut diimpor ke pengaturan environment Vercel.
+    if (value.VERCEL_ENV === "production" && value.NODE_ENV !== "production") {
+      context.addIssue({
+        code: "custom",
+        path: ["NODE_ENV"],
+        message: "Deployment production Vercel wajib memakai NODE_ENV=production.",
+      });
+    }
+
     if (value.NODE_ENV === "production" && (!hasSupabaseUrl || !hasAnySupabaseKey)) {
       context.addIssue({
         code: "custom",
@@ -93,11 +110,22 @@ if (!parsed.success) {
 
 const validated = parsed.data;
 
+const splitOrigins = (value) =>
+  (value ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+const frontendOrigins = splitOrigins(validated.FRONTEND_ORIGINS);
+const mobileOrigins = splitOrigins(validated.MOBILE_ORIGINS);
+
 export const env = Object.freeze({
   ...validated,
-  frontendOrigins: validated.FRONTEND_ORIGINS.split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  // Origin web: diizinkan CORS dan dipercaya sebagai base URL tautan konfirmasi/reset password.
+  frontendOrigins,
+  // Origin WebView mobile: hanya diizinkan CORS.
+  mobileOrigins,
+  corsOrigins: [...new Set([...frontendOrigins, ...mobileOrigins])],
   supabaseServerKey: validated.SUPABASE_SECRET_KEY ?? validated.SUPABASE_SERVICE_ROLE_KEY,
   supabaseConfigured: Boolean(
     validated.SUPABASE_URL &&

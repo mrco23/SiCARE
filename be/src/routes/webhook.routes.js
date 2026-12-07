@@ -23,6 +23,13 @@ export function timingSafeEqualString(a, b) {
 /**
  * Verifies webhook secret if configured.
  * Checks header (x-fonnte-secret, x-webhook-secret, authorization) or query param ?secret=
+ *
+ * The query param must stay (QA-16, reviewed 2026-12-07): Fonnte takes only a webhook URL per
+ * device and documents no custom headers or request signing (docs.fonnte.com/webhook-url,
+ * /webhook-update-message-status), so `?secret=` in the configured URL is the only way it can
+ * authenticate. The cost is that the secret can appear in platform request logs; a leaked secret
+ * only lets someone change the status of outbox rows whose provider message ID they already know.
+ * Rotate FONNTE_WEBHOOK_SECRET (and the URL in Fonnte) if it leaks.
  * @param {import("express").Request} request
  * @returns {boolean}
  */
