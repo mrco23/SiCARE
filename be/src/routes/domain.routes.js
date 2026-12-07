@@ -5,6 +5,7 @@ import { env } from "../config/env.js";
 import { allowRoles, authenticate } from "../middleware/auth.js";
 import { asyncHandler, HttpError, parseBody, sendData, supabaseError } from "../lib/http.js";
 import { writeAudit } from "../lib/audit.js";
+import { matchesImageMime } from "../lib/imageSignature.js";
 import { indonesianPhoneSchema } from "../validators/shared.validator.js";
 import { clientBiodataSchema } from "../validators/profile.validator.js";
 import { getClientBiodata, hasBiodataInput, saveClientBiodata } from "../services/clientBiodata.service.js";
@@ -245,6 +246,10 @@ function parseImageDataUrl(dataUrl) {
   const buffer = Buffer.from(base64Data, "base64");
   if (buffer.length > MAX_PHOTO_BYTES) {
     throw new HttpError(400, "PHOTO_TOO_LARGE", "Ukuran foto maksimal 2 MB.");
+  }
+  // The data URL MIME comes from the client; the bytes must match it before anything is stored (QA-14).
+  if (!matchesImageMime(buffer, mimeType)) {
+    throw new HttpError(400, "INVALID_PHOTO_FORMAT", "Isi file tidak sesuai dengan format JPG, PNG, atau WebP.");
   }
   const ext = ALLOWED_PHOTO_MIMES.get(mimeType) || "jpg";
   return { mimeType, buffer, ext };

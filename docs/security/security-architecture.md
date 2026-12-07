@@ -73,8 +73,8 @@ Sebelum memproses aksi penandatanganan atau pembacaan formulir, backend memverif
 ### A. Kunci Enkripsi Terdedikasi (`CONSENT_ENCRYPTION_KEY`)
 - Sistem mewajibkan variabel lingkungan `CONSENT_ENCRYPTION_KEY` untuk mengamankan data rahasia undangan.
 - **Karakteristik Kunci:** 256-bit (32 bytes) kriptografis aman, disediakan dalam format 64 karakter heksadesimal atau 32 karakter UTF-8.
-- **Kebijakan Fail-Closed Produksi:** Pada `NODE_ENV === 'production'`, backend menolak booting jika variabel ini tidak disetel atau formatnya tidak sesuai.
-- **Isolasi Lingkungan Pengujian:** Pada pengujian lokal deterministik, sistem menggunakan kunci uji terisolasi yang tidak pernah digunakan pada server produksi.
+- **Kebijakan Fail-Closed Produksi:** Pada `NODE_ENV === 'production'`, backend menolak booting jika variabel ini tidak disetel atau formatnya tidak sesuai. Sejak 2026-12-07 (QA-01), `NODE_ENV` yang kosong atau tidak di-set diperlakukan sebagai `production`, dan backend menolak booting bila `VERCEL_ENV=production` tetapi `NODE_ENV` bukan `production`.
+- **Isolasi Lingkungan Pengujian:** Kunci deterministik (tertulis di source) hanya dipakai bila `NODE_ENV=test`; `npm test` menyetelnya lewat `be/scripts/setup-test-env.js`. Pada `NODE_ENV=development` tanpa kunci, backend memakai kunci acak per proses (token tamu, grant riwayat, dan token undangan terenkripsi tidak berlaku lagi setelah restart), bukan kunci deterministik.
 
 ### B. Key Ring Versioning & Rotasi Kunci
 Layanan `be/src/services/tokenEncryption.service.js` menerapkan arsitektur *Key Ring*:

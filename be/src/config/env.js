@@ -16,7 +16,11 @@ const booleanFromEnv = (defaultValue) =>
 
 const envSchema = z
   .object({
-    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    // Fail-closed (QA-01): NODE_ENV kosong/tidak di-set diperlakukan sebagai production, sehingga
+    // kunci, secret webhook, dan cookie Secure tetap wajib. Mode longgar harus dipilih eksplisit.
+    NODE_ENV: z.preprocess(emptyToUndefined, z.enum(["development", "test", "production"]).default("production")),
+    // Variabel sistem Vercel (production | preview | development); dipakai hanya sebagai pengaman.
+    VERCEL_ENV: z.preprocess(emptyToUndefined, z.string().trim().optional()),
     // Aturan operasional jadwal (hari kerja). development = semua hari & 24 jam untuk uji.
     APP_ENV: z.preprocess(emptyToUndefined, z.enum(["development", "production"]).default("production")),
     HOST: z.string().trim().min(1).default("127.0.0.1"),
@@ -64,6 +68,16 @@ const envSchema = z
         code: "custom",
         path: ["SUPABASE_SERVICE_ROLE_KEY"],
         message: "Isi SUPABASE_SECRET_KEY atau SUPABASE_SERVICE_ROLE_KEY, bukan keduanya.",
+      });
+    }
+
+    // Deployment production Vercel tidak boleh berjalan dalam mode longgar, mis. karena isi
+    // .env.example (NODE_ENV=development) ikut diimpor ke pengaturan environment Vercel.
+    if (value.VERCEL_ENV === "production" && value.NODE_ENV !== "production") {
+      context.addIssue({
+        code: "custom",
+        path: ["NODE_ENV"],
+        message: "Deployment production Vercel wajib memakai NODE_ENV=production.",
       });
     }
 

@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node --test",
+    "test": "node --import ./scripts/setup-test-env.js --test",
     "check": "node scripts/check-syntax.js",
     "typecheck": "tsc -p tsconfig.json",
     "db:types": "supabase --workdir .. gen types typescript --remote --schema public > src/types/database.types.ts",

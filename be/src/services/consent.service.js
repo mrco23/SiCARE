@@ -167,12 +167,23 @@ export async function recordConsentAuditLog({
  * For individual bookings, ensures the primary client has a participant row.
  * For group bookings, ensures the representative participant has is_primary = true.
  *
+ * Callers must check access first (see assertMyConsentAccess). The audit row names whoever
+ * triggered the initialization; without an actor it is recorded as a system action, not as
+ * the booking owner (QA-04).
+ *
  * @param {object} params
  * @param {object} [params.supabaseClient]
  * @param {string} params.bookingId
+ * @param {string|null} [params.actorUserId] user who triggered the initialization
+ * @param {"user"|"system"|"guest"|"counselor"|"admin"} [params.actorType]
  * @returns {Promise<any[]>}
  */
-export async function ensureBookingParticipants({ supabaseClient, bookingId }) {
+export async function ensureBookingParticipants({
+  supabaseClient,
+  bookingId,
+  actorUserId = null,
+  actorType = actorUserId ? "user" : "system",
+}) {
   const supa = getClient(supabaseClient);
 
   // 1. Fetch booking details
@@ -182,9 +193,8 @@ export async function ensureBookingParticipants({ supabaseClient, bookingId }) {
     .eq("id", bookingId)
     .maybeSingle();
 
-  if (bError || !booking) {
-    throw new Error("Permintaan konseling tidak ditemukan.");
-  }
+  if (bError) throw new HttpError(500, "BOOKING_READ_FAILED", "Permintaan konseling tidak dapat dibaca.");
+  if (!booking) throw new HttpError(404, "BOOKING_NOT_FOUND", "Permintaan konseling tidak ditemukan.");
 
   // 2. Fetch existing participants
   const { data: existing, error: pError } = await supa
@@ -230,8 +240,8 @@ export async function ensureBookingParticipants({ supabaseClient, bookingId }) {
       supabaseClient: supa,
       bookingId,
       participantId: inserted?.id,
-      actorUserId: booking.client_id,
-      actorType: "user",
+      actorUserId,
+      actorType,
       eventType: "participant_registered",
       metadata: { participant_type: "primary_client", service_type: "individual" },
     });
@@ -288,8 +298,9 @@ export async function initializeConsentForParticipant({
     .eq("booking_id", bookingId)
     .maybeSingle();
 
-  if (partError || !participant) {
-    throw new Error("Peserta tidak ditemukan dalam sesi konseling ini.");
+  if (partError) throw new HttpError(500, "PARTICIPANT_READ_FAILED", "Data peserta sesi konseling tidak dapat dibaca.");
+  if (!participant) {
+    throw new HttpError(404, "PARTICIPANT_NOT_FOUND", "Peserta tidak ditemukan dalam sesi konseling ini.");
   }
 
   // 3. Check for existing active/pending consent
@@ -700,6 +711,45 @@ export async function assertBookingReadinessAccess({ supabaseClient, bookingId, 
 }
 
 /**
+ * Access check for GET /consents/booking/:bookingId/my-consent. Runs before anything is
+ * written (QA-04): only the booking owner or a participant already linked to the caller's
+ * account may trigger participant/consent initialization. An unknown booking and someone
+ * else's booking get the same 404, so booking IDs cannot be probed.
+ *
+ * @param {object} params
+ * @param {object} [params.supabaseClient]
+ * @param {string} params.bookingId
+ * @param {{ id: string }} params.authUser
+ */
+export async function assertMyConsentAccess({ supabaseClient, bookingId, authUser }) {
+  const supa = getClient(supabaseClient);
+  const { data: booking, error } = await supa
+    .from("bookings")
+    .select("id,client_id")
+    .eq("id", bookingId)
+    .maybeSingle();
+  if (error) throw new HttpError(500, "BOOKING_READ_FAILED", "Permintaan konseling tidak dapat dibaca.");
+
+  if (booking && booking.client_id === authUser.id) return;
+
+  if (booking) {
+    const { data: participant, error: participantError } = await supa
+      .from("booking_participants")
+      .select("id")
+      .eq("booking_id", bookingId)
+      .eq("user_id", authUser.id)
+      .limit(1)
+      .maybeSingle();
+    if (participantError) {
+      throw new HttpError(500, "PARTICIPANT_READ_FAILED", "Data peserta sesi konseling tidak dapat dibaca.");
+    }
+    if (participant) return;
+  }
+
+  throw new HttpError(404, "PARTICIPANT_NOT_FOUND", "Anda tidak terdaftar sebagai peserta dalam sesi konseling ini.");
+}
+
+/**
  * Checks consent readiness for a booking.
  * Determines if all required participants have signed before counseling session starts.
  *
@@ -749,7 +799,7 @@ export async function getBookingConsentStatus({ supabaseClient, bookingId }) {
     .eq("id", bookingId)
     .maybeSingle();
 
-  if (!booking) throw new Error("Permintaan konseling tidak ditemukan.");
+  if (!booking) throw new HttpError(404, "BOOKING_NOT_FOUND", "Permintaan konseling tidak ditemukan.");
 
   const { data: participants } = await supa
     .from("booking_participants")
@@ -798,9 +848,8 @@ export async function getConsentById({ supabaseClient, consentId, authUser, auth
     .eq("id", consentId)
     .maybeSingle();
 
-  if (error || !consent) {
-    throw new Error("Consent record not found");
-  }
+  if (error) throw new HttpError(500, "CONSENT_READ_FAILED", "Dokumen persetujuan tidak dapat dibaca.");
+  if (!consent) throw new HttpError(404, "CONSENT_NOT_FOUND", "Dokumen persetujuan tidak ditemukan.");
   consent.consent_templates = templateForVersion(consent.consent_statement_version);
 
   const hasAccess = assertConsentAccess({
@@ -842,10 +891,10 @@ export async function updateDraftConsentIdentity({
   const consent = await getConsentById({ supabaseClient: supa, consentId, authUser });
 
   if (consent.status === "signed") {
-    throw new Error("SIGNED_CONSENT_EVIDENCE_IMMUTABLE: Dokumen yang sudah ditandatangani tidak dapat diubah.");
+    throw new HttpError(409, "CONSENT_ALREADY_SIGNED", "Dokumen yang sudah ditandatangani tidak dapat diubah.");
   }
   if (consent.status === "revoked") {
-    throw new Error("REVOKED_CONSENT_IS_FINAL: Dokumen persetujuan yang telah dicabut bersifat final.");
+    throw new HttpError(403, "CONSENT_REVOKED", "Dokumen persetujuan yang telah dicabut bersifat final.");
   }
 
   const validated = validateConsentIdentity({
@@ -1011,15 +1060,15 @@ export async function signInformedConsent({
     };
   }
   if (consent.status === "revoked") {
-    throw new Error("REVOKED_CONSENT_IS_FINAL: Dokumen persetujuan yang telah dicabut tidak dapat ditandatangani ulang.");
+    throw new HttpError(403, "CONSENT_REVOKED", "Dokumen persetujuan yang telah dicabut tidak dapat ditandatangani ulang.");
   }
   if (consent.status === "expired") {
-    throw new Error("INVITATION_EXPIRED: Dokumen persetujuan ini telah kedaluwarsa.");
+    throw new HttpError(403, "INVITATION_EXPIRED", "Dokumen persetujuan ini telah kedaluwarsa.");
   }
 
   // 3. Validate explicit agreement
   if (!agreementAccepted) {
-    throw new Error("Persetujuan kesediaan (agreement checkbox) wajib disetujui secara eksplisit sebelum menandatangani.");
+    throw new HttpError(400, "AGREEMENT_REQUIRED", "Persetujuan kesediaan wajib dicentang sebelum menandatangani.");
   }
 
   await assertBookingAcceptsConsent(supa, consent.booking_id);
@@ -1203,7 +1252,7 @@ export async function getSignedDocumentDownloadUrl({
   const consent = await getConsentById({ supabaseClient: supa, consentId, authUser, authRole });
 
   if (consent.status !== "signed" && consent.status !== "revoked") {
-    throw new Error("Dokumen Informed Consent belum ditandatangani.");
+    throw new HttpError(400, "CONSENT_NOT_SIGNED", "Dokumen Informed Consent belum ditandatangani.");
   }
 
   if (!consent.signed_document_storage_path) {
@@ -1621,7 +1670,8 @@ export async function resendConsentInvitation({
     .eq("id", bookingId)
     .maybeSingle();
 
-  if (bError || !booking) throw new Error("Permintaan konseling tidak ditemukan.");
+  if (bError) throw new HttpError(500, "BOOKING_READ_FAILED", "Permintaan konseling tidak dapat dibaca.");
+  if (!booking) throw new HttpError(404, "BOOKING_NOT_FOUND", "Permintaan konseling tidak ditemukan.");
 
   if (authRole === "client" && booking.client_id !== authUser.id) {
     const err = new Error("Anda tidak memiliki izin untuk mengelola undangan pada sesi konseling ini.");
@@ -1642,10 +1692,11 @@ export async function resendConsentInvitation({
     .eq("booking_id", bookingId)
     .maybeSingle();
 
-  if (pError || !participant) throw new Error("Peserta tidak ditemukan dalam sesi konseling ini.");
+  if (pError) throw new HttpError(500, "PARTICIPANT_READ_FAILED", "Data peserta sesi konseling tidak dapat dibaca.");
+  if (!participant) throw new HttpError(404, "PARTICIPANT_NOT_FOUND", "Peserta tidak ditemukan dalam sesi konseling ini.");
 
   if (participant.participant_status === "removed") {
-    throw new Error("Peserta telah dihapus dari kelompok.");
+    throw new HttpError(409, "PARTICIPANT_REMOVED", "Peserta telah dihapus dari kelompok.");
   }
 
   // Undangan hanya untuk booking terkonfirmasi yang jadwalnya belum berakhir.
@@ -1665,7 +1716,7 @@ export async function resendConsentInvitation({
   // If already signed, no need to resend
   const existingConsent = participant.informed_consents?.[0];
   if (existingConsent?.status === "signed") {
-    throw new Error("CONSENT_ALREADY_SIGNED: Peserta telah menandatangani dokumen persetujuan.");
+    throw new HttpError(409, "CONSENT_ALREADY_SIGNED", "Peserta telah menandatangani dokumen persetujuan.");
   }
 
   // 3. Revoke any previous pending invitations
@@ -1773,7 +1824,8 @@ export async function getGroupConsentSummary({
     .eq("id", bookingId)
     .maybeSingle();
 
-  if (bErr || !booking) throw new Error("Permintaan konseling tidak ditemukan.");
+  if (bErr) throw new HttpError(500, "BOOKING_READ_FAILED", "Permintaan konseling tidak dapat dibaca.");
+  if (!booking) throw new HttpError(404, "BOOKING_NOT_FOUND", "Permintaan konseling tidak ditemukan.");
 
   // 2. Authorization check
   if (authRole === "client" && booking.client_id !== authUser.id) {
@@ -1959,9 +2011,8 @@ export async function claimGuestInvitation({
     .eq("id", participantId)
     .maybeSingle();
 
-  if (pErr || !participant) {
-    throw new Error("Peserta undangan tidak ditemukan.");
-  }
+  if (pErr) throw new HttpError(500, "PARTICIPANT_READ_FAILED", "Data peserta sesi konseling tidak dapat dibaca.");
+  if (!participant) throw new HttpError(404, "PARTICIPANT_NOT_FOUND", "Peserta undangan tidak ditemukan.");
 
   // 2b. Link verified user_id if authenticated claiming
   if (claimerUserId && claimerProfile) {

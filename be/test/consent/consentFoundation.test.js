@@ -128,6 +128,9 @@ test("ensureBookingParticipants initializes primary client participant for indiv
   assert.equal(insertedRow.nim, "210111001");
   assert.equal(auditLogs.length, 1);
   assert.equal(auditLogs[0].event_type, "participant_registered");
+  // Without a triggering user the row is a system action, not attributed to the booking owner (QA-04).
+  assert.equal(auditLogs[0].actor_user_id, null);
+  assert.equal(auditLogs[0].actor_type, "system");
 });
 
 test("initializeConsentForParticipant creates pending consent and snapshot idempotently", async () => {
