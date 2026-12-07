@@ -2,10 +2,11 @@ import crypto from "node:crypto";
 import { env } from "../config/env.js";
 
 /**
- * Default isolated deterministic key material strictly for local test/dev environments.
- * Exactly 32 bytes (64 hex characters). NEVER used in production.
+ * Deterministic key material used ONLY when NODE_ENV=test (automated test runs).
+ * Exactly 32 bytes (64 hex characters). It is public in source, so it must never sign or
+ * encrypt anything outside tests (QA-01).
  */
-const DETERMINISTIC_DEV_KEY_HEX = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const DETERMINISTIC_TEST_KEY_HEX = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 /**
  * Active key ring storing key version metadata and key buffers.
@@ -50,8 +51,11 @@ export function parseEncryptionKey(keyInput) {
 
 /**
  * Resolves the primary encryption key buffer.
- * In production: fails closed if CONSENT_ENCRYPTION_KEY is missing or invalid.
- * In development/test: uses configured key or isolated deterministic development key.
+ * - production: fails closed if CONSENT_ENCRYPTION_KEY is missing or invalid.
+ * - any environment with CONSENT_ENCRYPTION_KEY: uses the configured key.
+ * - test without a key: deterministic test key.
+ * - development without a key: random per-process key (tokens and encrypted invitation
+ *   secrets stop working after a restart), never the public test key.
  *
  * @returns {Buffer} 32-byte key buffer
  */
@@ -73,16 +77,26 @@ export function getEncryptionKey() {
     return parsed;
   }
 
-  // Development / Test mode
   if (rawConfig) {
     const parsed = parseEncryptionKey(rawConfig);
     keyRing.keys[keyRing.currentVersion] = parsed;
     return parsed;
   }
 
-  const devKey = parseEncryptionKey(DETERMINISTIC_DEV_KEY_HEX);
-  keyRing.keys[keyRing.currentVersion] = devKey;
-  return devKey;
+  if (env.NODE_ENV === "test") {
+    const testKey = parseEncryptionKey(DETERMINISTIC_TEST_KEY_HEX);
+    keyRing.keys[keyRing.currentVersion] = testKey;
+    return testKey;
+  }
+
+  // Development without a configured key: an unguessable key that lives only in this process.
+  console.warn(
+    "CONSENT_ENCRYPTION_KEY belum diisi: memakai kunci acak sementara. Token tamu, grant riwayat, " +
+      "dan token undangan terenkripsi tidak berlaku lagi setelah server restart. Isi CONSENT_ENCRYPTION_KEY di be/.env."
+  );
+  const ephemeralKey = crypto.randomBytes(32);
+  keyRing.keys[keyRing.currentVersion] = ephemeralKey;
+  return ephemeralKey;
 }
 
 /**

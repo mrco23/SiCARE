@@ -8,6 +8,7 @@ import {
 } from "../validators/consent.validator.js";
 import {
   assertBookingReadinessAccess,
+  assertMyConsentAccess,
   claimGuestInvitation,
   ensureBookingParticipants,
   getBookingConsentStatus,
@@ -30,6 +31,20 @@ import { biodataToConsentIdentity, loadDetailsForPrefill } from "../services/cli
 import { getSupabaseAdminClient } from "../config/supabase.js";
 
 const uuidSchema = z.string().uuid();
+
+/**
+ * Validates a path ID. An invalid ID is a client error (400 INVALID_ID, same code as the admin
+ * routes), not a ZodError that the error handler would turn into a 500 (QA-05).
+ *
+ * @param {unknown} value
+ * @param {string} label shown in the message, e.g. "booking"
+ * @returns {string}
+ */
+function parseIdParam(value, label) {
+  const result = uuidSchema.safeParse(value);
+  if (!result.success) throw new HttpError(400, "INVALID_ID", `ID ${label} tidak valid.`);
+  return result.data;
+}
 const claimSchema = z.object({
   token: z.string().trim().min(10).max(128),
 });
@@ -86,10 +101,16 @@ export function toReadinessDto(bookingId, status) {
 
 export const consentController = {
   async getMyConsent(req, res) {
-    const bookingId = uuidSchema.parse(req.params.bookingId);
+    const bookingId = parseIdParam(req.params.bookingId, "booking");
     const authUser = req.auth.user;
 
-    const participants = await ensureBookingParticipants({ bookingId });
+    // Access first, then initialize: a caller with no link to the booking must not cause any write.
+    await assertMyConsentAccess({ bookingId, authUser });
+    const participants = await ensureBookingParticipants({
+      bookingId,
+      actorUserId: authUser.id,
+      actorType: "user",
+    });
     const myParticipant = participants.find((p) => p.user_id === authUser.id);
 
     if (!myParticipant) {
@@ -122,7 +143,7 @@ export const consentController = {
   },
 
   async getReadiness(req, res) {
-    const bookingId = uuidSchema.parse(req.params.bookingId);
+    const bookingId = parseIdParam(req.params.bookingId, "booking");
     await assertBookingReadinessAccess({
       bookingId,
       authUser: req.auth.user,
@@ -133,7 +154,7 @@ export const consentController = {
   },
 
   async getConsent(req, res) {
-    const consentId = uuidSchema.parse(req.params.id);
+    const consentId = parseIdParam(req.params.id, "persetujuan");
     const consent = await getConsentById({
       consentId,
       authUser: req.auth.user,
@@ -144,7 +165,7 @@ export const consentController = {
   },
 
   async updateDraftIdentity(req, res) {
-    const consentId = uuidSchema.parse(req.params.id);
+    const consentId = parseIdParam(req.params.id, "persetujuan");
     const body = parseBody(identitySchema, req.body);
 
     const updated = await updateDraftConsentIdentity({
@@ -157,7 +178,7 @@ export const consentController = {
   },
 
   async signConsent(req, res) {
-    const consentId = uuidSchema.parse(req.params.id);
+    const consentId = parseIdParam(req.params.id, "persetujuan");
     const body = parseBody(signPayloadSchema, req.body);
     const signatureBuffer = parseSignatureBase64(body.signature_base64);
 
@@ -175,7 +196,7 @@ export const consentController = {
   },
 
   async getDocumentUrl(req, res) {
-    const consentId = uuidSchema.parse(req.params.id);
+    const consentId = parseIdParam(req.params.id, "persetujuan");
     const expiresIn = req.query.expires_in ? parseInt(req.query.expires_in, 10) : 60;
 
     const doc = await getSignedDocumentDownloadUrl({
@@ -189,7 +210,7 @@ export const consentController = {
   },
 
   async getGroupSummary(req, res) {
-    const bookingId = uuidSchema.parse(req.params.bookingId);
+    const bookingId = parseIdParam(req.params.bookingId, "booking");
     const summary = await getGroupConsentSummary({
       bookingId,
       authUser: req.auth.user,
@@ -199,8 +220,8 @@ export const consentController = {
   },
 
   async removeParticipant(req, res) {
-    const bookingId = uuidSchema.parse(req.params.bookingId);
-    const participantId = uuidSchema.parse(req.params.participantId);
+    const bookingId = parseIdParam(req.params.bookingId, "booking");
+    const participantId = parseIdParam(req.params.participantId, "peserta");
     const result = await removeGroupParticipant({
       bookingId,
       participantId,
@@ -219,8 +240,8 @@ export const consentController = {
   },
 
   async resendInvitation(req, res) {
-    const bookingId = uuidSchema.parse(req.params.bookingId);
-    const participantId = uuidSchema.parse(req.params.participantId);
+    const bookingId = parseIdParam(req.params.bookingId, "booking");
+    const participantId = parseIdParam(req.params.participantId, "peserta");
 
     const result = await resendConsentInvitation({
       bookingId,
