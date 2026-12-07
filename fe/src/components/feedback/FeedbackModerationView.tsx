@@ -5,8 +5,10 @@ import {
   PageContainer,
   PageHeader,
   AcademicPeriodFilter,
+  SelectMenu,
   SkeletonList,
   useToast,
+  type SelectMenuOption,
 } from "../shared";
 import {
   FEEDBACK_MODERATION_STATUS,
@@ -66,6 +68,12 @@ export interface FeedbackViewSource {
 
 type SortKey = FeedbackSortKey;
 type StatusFilter = FeedbackStatusFilter;
+
+const SORT_OPTIONS: SelectMenuOption<SortKey>[] = [
+  { value: "new", label: "Terbaru" },
+  { value: "high", label: "Bintang tertinggi" },
+  { value: "low", label: "Bintang terendah" },
+];
 
 interface ManagedFeedback {
   id: string;
@@ -567,28 +575,24 @@ export default function FeedbackModerationView({
               />
             </div>
 
-            <select
+            <SelectMenu
               value={psikolog}
-              onChange={(e) => setPsikolog(e.target.value)}
+              options={[
+                { value: "", label: "Semua psikolog" },
+                ...counselorOptions.map((p) => ({ value: p, label: p })),
+              ]}
+              onChange={setPsikolog}
+              aria-label="Filter psikolog"
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#22c55e]/30"
-            >
-              <option value="">Semua psikolog</option>
-              {counselorOptions.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
+            />
 
-            <select
+            <SelectMenu
               value={sort}
-              onChange={(e) => setSort(e.target.value as SortKey)}
+              options={SORT_OPTIONS}
+              onChange={setSort}
+              aria-label="Urutkan feedback"
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#22c55e]/30"
-            >
-              <option value="new">Terbaru</option>
-              <option value="high">Bintang tertinggi</option>
-              <option value="low">Bintang terendah</option>
-            </select>
+            />
           </div>
         </div>
 

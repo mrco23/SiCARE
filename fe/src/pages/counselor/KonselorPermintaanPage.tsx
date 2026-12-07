@@ -20,8 +20,10 @@ import {
 import {
   PageContainer,
   PageHeader,
+  SelectMenu,
   SkeletonList,
   useToast,
+  type SelectMenuOption,
 } from "../../components/shared";
 import {
   BookingDecisionModal,
@@ -62,6 +64,11 @@ function witaDateParts(iso: string) {
 type StatusTab = "waiting_confirmation" | "reschedule_requested" | "confirmed" | "closed" | "all";
 type TypeFilter = "Semua" | "Individu" | "Kelompok";
 type SortOrder = "terlama" | "terbaru";
+
+const SORT_OPTIONS: SelectMenuOption<SortOrder>[] = [
+  { value: "terlama", label: "Terlama (Prioritas Antrean)" },
+  { value: "terbaru", label: "Terbaru Diajukan" },
+];
 
 function getStatusBadge(status: BookingStatusApi, expiredReason?: BookingRecordBaseDto["expired_reason"]) {
   switch (status) {
@@ -625,15 +632,13 @@ export default function KonselorPermintaanPage() {
                   ))}
                 </div>
 
-                <select
+                <SelectMenu
                   aria-label="Urutan permintaan"
                   value={sortOrder}
-                  onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+                  options={SORT_OPTIONS}
+                  onChange={setSortOrder}
                   className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 outline-none focus:border-[#064E3B]"
-                >
-                  <option value="terlama">Terlama (Prioritas Antrean)</option>
-                  <option value="terbaru">Terbaru Diajukan</option>
-                </select>
+                />
               </div>
             </div>
 

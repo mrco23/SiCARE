@@ -4,9 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   PageContainer,
   PageHeader,
+  SelectMenu,
   SkeletonTable,
   useToast,
+  type SelectMenuOption,
 } from "../../components/shared";
+import { textOptions } from "../../lib/selectOptions";
 import { adminApi } from "../../lib/adminApi";
 import {
   fmtDate,
@@ -106,6 +109,11 @@ function suggestNext(
 }
 
 /* ========================= KOMPONEN ========================= */
+const SEMESTER_OPTIONS: SelectMenuOption<Semester>[] = [
+  { value: "Ganjil", label: "Ganjil" },
+  { value: "Genap", label: "Genap" },
+];
+
 const inputClass =
   "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-accent/30";
 
@@ -522,34 +530,27 @@ export default function AdminPeriodePage() {
                   <label className="text-xs font-semibold text-slate-600">
                     Tahun ajaran
                   </label>
-                  <select
+                  <SelectMenu
+                    aria-label="Tahun ajaran"
                     value={draft.ta}
+                    options={textOptions(yearOptions)}
                     disabled={submitting}
-                    onChange={(e) => changeTaOrSem({ ta: e.target.value })}
+                    onChange={(ta) => changeTaOrSem({ ta })}
                     className={inputClass}
-                  >
-                    {yearOptions.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-600">
                     Semester
                   </label>
-                  <select
+                  <SelectMenu
+                    aria-label="Semester"
                     value={draft.sem}
+                    options={SEMESTER_OPTIONS}
                     disabled={submitting}
-                    onChange={(e) =>
-                      changeTaOrSem({ sem: e.target.value as Semester })
-                    }
+                    onChange={(sem) => changeTaOrSem({ sem })}
                     className={inputClass}
-                  >
-                    <option value="Ganjil">Ganjil</option>
-                    <option value="Genap">Genap</option>
-                  </select>
+                  />
                 </div>
               </div>
 

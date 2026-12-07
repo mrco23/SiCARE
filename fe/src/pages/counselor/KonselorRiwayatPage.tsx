@@ -3,13 +3,14 @@ import IconLabel from "../../components/shared/IconLabel";
 import {
   PageContainer,
   PageHeader,
+  SelectMenu,
   useToast,
+  type SelectMenuOption,
 } from "../../components/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import {
   AlertCircle,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -66,6 +67,11 @@ import type {
   CounselorSessionNotesPatchApi,
 } from "../../types/api";
 import { MISSED_SESSION_LABEL } from "../../lib/sessionStatus";
+
+const TIME_SORT_OPTIONS: SelectMenuOption<"terbaru" | "terlama">[] = [
+  { value: "terbaru", label: "Waktu terbaru" },
+  { value: "terlama", label: "Waktu terlama" },
+];
 
 export interface ClientSession {
   id: number;
@@ -401,18 +407,13 @@ function SessionDetailView({
         </div>
         <div className="flex shrink-0 flex-col gap-2 sm:items-end">
           {isCompleted && isGroup && session.participants.length > 0 && (
-            <select
+            <SelectMenu
               aria-label="Peserta laporan"
               value={participantId}
-              onChange={(e) => setParticipantId(e.target.value)}
+              options={session.participants.map((p) => ({ value: p.id, label: p.name }))}
+              onChange={setParticipantId}
               className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-            >
-              {session.participants.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            />
           )}
           <div className="flex flex-col gap-2 min-[420px]:flex-row sm:items-center">
             <button
@@ -1213,18 +1214,14 @@ export default function KonselorRiwayatPage() {
                     </button>
 
                     {period === "semester" && (
-                      <select
+                      <SelectMenu
                         value={semesterId ?? ""}
-                        onChange={(e) => setSemesterId(e.target.value)}
+                        options={periods.map((p) => ({ value: p.id, label: `TA ${p.ta} · ${p.sem}` }))}
+                        onChange={setSemesterId}
                         aria-label="Pilih semester akademik"
+                        placeholder="Pilih semester"
                         className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs font-semibold text-gray-700 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                      >
-                        {periods.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            TA {p.ta} · {p.sem}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     )}
                   </div>
                 </div>
@@ -1408,20 +1405,13 @@ export default function KonselorRiwayatPage() {
                     {format} · {label}
                   </p>
                 </div>
-                <div className="relative">
-                  <select
-                    value={timeSort}
-                    onChange={(e) =>
-                      setTimeSort(e.target.value as "terbaru" | "terlama")
-                    }
-                    aria-label="Urutkan sesi"
-                    className="w-full appearance-none rounded-xl border border-gray-200 bg-gray-100/70 py-2.5 pl-4 pr-10 text-sm text-gray-600 outline-none focus:border-primary focus:bg-white sm:w-auto"
-                  >
-                    <option value="terbaru">Waktu terbaru</option>
-                    <option value="terlama">Waktu terlama</option>
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-                </div>
+                <SelectMenu
+                  value={timeSort}
+                  options={TIME_SORT_OPTIONS}
+                  onChange={setTimeSort}
+                  aria-label="Urutkan sesi"
+                  className="w-full gap-3 rounded-xl border border-gray-200 bg-gray-100/70 py-2.5 pl-4 pr-3.5 text-sm text-gray-600 outline-none focus:border-primary focus:bg-white sm:w-auto"
+                />
               </div>
 
               {detailSessions.length === 0 ? (

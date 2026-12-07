@@ -2,8 +2,10 @@ import IconLabel from "../../components/shared/IconLabel";
 import {
   SettingsPanel as Panel,
   PageHeader,
+  SelectMenu,
   SkeletonFormGrid,
   useToast,
+  type SelectMenuOption,
 } from "../../components/shared";
 import { useAuth } from "../../features/auth/useAuth";
 import { sicareApi } from "../../lib/sicareApi";
@@ -60,6 +62,12 @@ import {
   validateClientBiodata,
   type ClientBiodataForm,
 } from "../../features/client/profile/clientBiodata";
+import { textOptions } from "../../lib/selectOptions";
+
+const GENDER_SELECT_OPTIONS: SelectMenuOption<ClientBiodataForm["gender"]>[] = [
+  { value: "", label: "Pilih jenis kelamin", placeholder: true },
+  ...GENDER_OPTIONS,
+];
 
 const INITIAL_PROFILE: ClientProfile = {
   phone: "",
@@ -555,32 +563,22 @@ export default function KlienPengaturanPage() {
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Jenis kelamin">
-                  <select
+                  <SelectMenu
+                    aria-label="Jenis kelamin"
                     className={inputClass}
                     value={biodata.gender}
-                    onChange={(e) => updateBiodata("gender", e.target.value as ClientBiodataForm["gender"])}
-                  >
-                    <option value="">Pilih jenis kelamin</option>
-                    {GENDER_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={GENDER_SELECT_OPTIONS}
+                    onChange={(value) => updateBiodata("gender", value)}
+                  />
                 </Field>
                 <Field label="Agama" error={showErrors ? biodataErrors.religion : ""}>
-                  <select
+                  <SelectMenu
+                    aria-label="Agama"
                     className={inputClass}
                     value={biodata.religion}
-                    onChange={(e) => updateBiodata("religion", e.target.value)}
-                  >
-                    <option value="">Pilih agama</option>
-                    {withCurrentOption(RELIGIONS, biodata.religion).map((religion) => (
-                      <option key={religion} value={religion}>
-                        {religion}
-                      </option>
-                    ))}
-                  </select>
+                    options={textOptions(withCurrentOption(RELIGIONS, biodata.religion), "Pilih agama")}
+                    onChange={(value) => updateBiodata("religion", value)}
+                  />
                 </Field>
                 <Field label="Tempat lahir" error={showErrors ? biodataErrors.birthplace : ""}>
                   <input
@@ -602,57 +600,42 @@ export default function KlienPengaturanPage() {
                   />
                 </Field>
                 <Field label="Fakultas" error={showErrors ? biodataErrors.faculty : ""}>
-                  <select
+                  <SelectMenu
+                    aria-label="Fakultas"
                     className={inputClass}
                     value={biodata.faculty}
-                    onChange={(e) =>
+                    options={textOptions(withCurrentOption(FACULTIES, biodata.faculty), "Pilih fakultas")}
+                    onChange={(faculty) =>
                       setBiodata((prev) => ({
                         ...prev,
-                        faculty: e.target.value,
-                        study_program: keepStudyProgram(e.target.value, prev.study_program),
+                        faculty,
+                        study_program: keepStudyProgram(faculty, prev.study_program),
                       }))
                     }
-                  >
-                    <option value="">Pilih fakultas</option>
-                    {withCurrentOption(FACULTIES, biodata.faculty).map((faculty) => (
-                      <option key={faculty} value={faculty}>
-                        {faculty}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </Field>
                 <Field label="Program studi" error={showErrors ? biodataErrors.study_program : ""}>
-                  <select
+                  <SelectMenu
+                    aria-label="Program studi"
                     className={inputClass}
                     value={biodata.study_program}
                     disabled={!biodata.faculty}
                     title={biodata.faculty ? undefined : "Pilih fakultas terlebih dahulu."}
-                    onChange={(e) => updateBiodata("study_program", e.target.value)}
-                  >
-                    <option value="">{biodata.faculty ? "Pilih program studi" : "Pilih fakultas terlebih dahulu"}</option>
-                    {withCurrentOption(getStudyPrograms(biodata.faculty), biodata.study_program).map((program) => (
-                      <option key={program} value={program}>
-                        {program}
-                      </option>
-                    ))}
-                  </select>
+                    options={textOptions(
+                      withCurrentOption(getStudyPrograms(biodata.faculty), biodata.study_program),
+                      biodata.faculty ? "Pilih program studi" : "Pilih fakultas terlebih dahulu",
+                    )}
+                    onChange={(value) => updateBiodata("study_program", value)}
+                  />
                 </Field>
                 <Field label="Pendidikan terakhir" error={showErrors ? biodataErrors.education : ""}>
-                  <select
+                  <SelectMenu
+                    aria-label="Pendidikan terakhir"
                     className={inputClass}
                     value={biodata.education}
-                    onChange={(e) => updateBiodata("education", e.target.value)}
-                  >
-                    <option value="">Pilih pendidikan terakhir</option>
-                    {biodata.education && !(EDUCATION_LEVELS as readonly string[]).includes(biodata.education) && (
-                      <option value={biodata.education}>{biodata.education}</option>
-                    )}
-                    {EDUCATION_LEVELS.map((level) => (
-                      <option key={level} value={level}>
-                        {level}
-                      </option>
-                    ))}
-                  </select>
+                    options={textOptions(withCurrentOption(EDUCATION_LEVELS, biodata.education), "Pilih pendidikan terakhir")}
+                    onChange={(value) => updateBiodata("education", value)}
+                  />
                 </Field>
               </div>
               <Field label="Alamat rumah" error={showErrors ? biodataErrors.address : ""}>

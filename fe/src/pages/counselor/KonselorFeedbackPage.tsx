@@ -13,7 +13,9 @@ import {
   PageContainer,
   PageHeader,
   AcademicPeriodFilter,
+  SelectMenu,
   Skeleton,
+  type SelectMenuOption,
 } from "../../components/shared";
 import {
   formatAcademicPeriodLabel,
@@ -35,6 +37,12 @@ import type {
 
 type PeriodFilter = "semua" | "hari" | "minggu" | "bulan" | "semester";
 type SortOrder = "new" | "high" | "low";
+
+const SORT_OPTIONS: SelectMenuOption<SortOrder>[] = [
+  { value: "new", label: "Terbaru" },
+  { value: "high", label: "Rating Tertinggi" },
+  { value: "low", label: "Rating Terendah" },
+];
 
 const DAY_MS = 86_400_000;
 
@@ -604,16 +612,13 @@ export default function KonselorFeedbackPage() {
               ))}
             </div>
 
-            <select
+            <SelectMenu
               aria-label="Urutkan ulasan"
               value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+              options={SORT_OPTIONS}
+              onChange={setSortOrder}
               className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 outline-none focus:border-[#064E3B]"
-            >
-              <option value="new">Terbaru</option>
-              <option value="high">Rating Tertinggi</option>
-              <option value="low">Rating Terendah</option>
-            </select>
+            />
           </div>
         </div>
 

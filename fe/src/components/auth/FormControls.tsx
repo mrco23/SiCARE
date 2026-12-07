@@ -1,5 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import SelectMenu, { type SelectMenuProps } from "../shared/SelectMenu";
 
 const controlBase =
   "w-full rounded-xl border bg-white px-4 py-3 text-sm text-text-base placeholder:text-gray-400 outline-none transition focus:ring-4";
@@ -64,17 +65,20 @@ export function TextInput({ error, className = "", ...props }: TextInputProps) {
 
 /* ---------- Select dan textarea dengan gaya yang sama ---------- */
 
-type SelectInputProps = ComponentProps<"select"> & { error?: string };
+type SelectInputProps<T extends string> = SelectMenuProps<T> & { error?: string };
 
-export function SelectInput({ error, className = "", children, ...props }: SelectInputProps) {
+/** Dropdown UI (bukan `<select>` bawaan) dengan gaya kontrol formulir auth. */
+export function SelectInput<T extends string = string>({
+  error,
+  className = "",
+  ...props
+}: SelectInputProps<T>) {
   return (
-    <select
+    <SelectMenu
       aria-invalid={Boolean(error)}
       className={`${controlBase} ${controlState(Boolean(error))} ${className}`}
       {...props}
-    >
-      {children}
-    </select>
+    />
   );
 }
 

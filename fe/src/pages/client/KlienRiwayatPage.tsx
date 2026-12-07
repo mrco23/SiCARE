@@ -16,6 +16,8 @@ import {
   AcademicPeriodFilter,
   PageContainer,
   PageHeader,
+  SelectMenu,
+  type SelectMenuOption,
 } from "../../components/shared";
 import {
   sicareApi,
@@ -120,6 +122,10 @@ const moderationLabels: Record<FeedbackModerationStatusApi, string> = {
 };
 
 const MAX_COMMENT_LENGTH = 5000;
+const RATING_OPTIONS: SelectMenuOption[] = [5, 4, 3, 2, 1].map((value) => ({
+  value: String(value),
+  label: `${value} / 5`,
+}));
 
 /* ========================= HELPER ========================= */
 
@@ -774,17 +780,15 @@ export default function KlienRiwayatPage() {
                   )}
                   <label className="block text-xs font-semibold text-slate-600">
                     Rating
-                    <select
-                      value={rating}
-                      onChange={(event) => setRating(Number(event.target.value))}
-                      className="mt-1 block rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                    >
-                      {[5, 4, 3, 2, 1].map((value) => (
-                        <option key={value} value={value}>
-                          {value} / 5
-                        </option>
-                      ))}
-                    </select>
+                    <span className="mt-1 block">
+                      <SelectMenu
+                        aria-label="Rating"
+                        value={String(rating)}
+                        options={RATING_OPTIONS}
+                        onChange={(value) => setRating(Number(value))}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                      />
+                    </span>
                   </label>
                   <label className="block text-xs font-semibold text-slate-600">
                     Komentar (opsional)

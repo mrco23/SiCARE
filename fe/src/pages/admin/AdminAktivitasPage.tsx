@@ -4,7 +4,9 @@ import { Link } from "react-router-dom";
 import {
   PageContainer,
   PageHeader,
+  SelectMenu,
   SkeletonList,
+  type SelectMenuOption,
 } from "../../components/shared";
 import { adminApi } from "../../lib/adminApi";
 import type { AdminActivityDto } from "../../types/api";
@@ -20,6 +22,13 @@ import {
 
 type EntityFilter = "all" | AdminActivityDto["entity_type"];
 type TimeFilter = "all" | "today" | "7d" | "30d";
+
+const TIME_FILTER_OPTIONS: SelectMenuOption<TimeFilter>[] = [
+  { value: "all", label: "Semua waktu" },
+  { value: "today", label: "24 jam terakhir" },
+  { value: "7d", label: "7 hari terakhir" },
+  { value: "30d", label: "30 hari terakhir" },
+];
 
 const ENTITY_TABS: { key: EntityFilter; label: string }[] = [
   { key: "all", label: "Semua Aktivitas" },
@@ -365,31 +374,27 @@ export default function AdminActivityPage() {
           })}
         </div>
 
-        <select
+        <SelectMenu
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          options={[
+            { value: "all", label: "Semua status" },
+            ...availableStatuses.map((st) => ({
+              value: st,
+              label: STATUS_LABELS[st]?.label ?? st,
+            })),
+          ]}
+          onChange={setStatusFilter}
           aria-label="Filter status aktivitas"
           className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30"
-        >
-          <option value="all">Semua status</option>
-          {availableStatuses.map((st) => (
-            <option key={st} value={st}>
-              {STATUS_LABELS[st]?.label ?? st}
-            </option>
-          ))}
-        </select>
+        />
 
-        <select
+        <SelectMenu
           value={timeFilter}
-          onChange={(e) => setTimeFilter(e.target.value as TimeFilter)}
+          options={TIME_FILTER_OPTIONS}
+          onChange={setTimeFilter}
           aria-label="Filter rentang waktu"
           className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30"
-        >
-          <option value="all">Semua waktu</option>
-          <option value="today">24 jam terakhir</option>
-          <option value="7d">7 hari terakhir</option>
-          <option value="30d">30 hari terakhir</option>
-        </select>
+        />
 
         <div className="relative flex-1">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

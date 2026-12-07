@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import AuthLayout from "../../components/auth/AuthLayout";
 import { Field, PasswordInput, SelectInput, TextAreaInput, TextInput } from "../../components/auth/FormControls";
 import { CampusEmailInput, PasswordRuleList, PhoneE164Input } from "../../components/shared/AccountInputs";
-import { useToast } from "../../components/shared";
+import { useToast, type SelectMenuOption } from "../../components/shared";
 import { EDUCATION_LEVELS, FACULTIES, RELIGIONS, getStudyPrograms, keepStudyProgram } from "../../constants/registerOptions";
 import {
   BIODATA_MAX_ADDRESS,
@@ -27,8 +27,14 @@ import {
   validateIndonesianPhone,
   validateStrongPassword,
 } from "../../lib/accountRules";
+import { textOptions } from "../../lib/selectOptions";
 import { useAuth } from "../../features/auth/useAuth";
 import type { MemberCategory, RegisterBiodata, RegisterRequest } from "../../types/auth";
+
+const GENDER_SELECT_OPTIONS: SelectMenuOption<ClientBiodataForm["gender"]>[] = [
+  { value: "", label: "Pilih jenis kelamin", placeholder: true },
+  ...GENDER_OPTIONS,
+];
 
 const STUDENT_NIM_RE = /^\d{8}$/;
 const STAFF_NIP_RE = /^\d{8,18}$/;
@@ -423,30 +429,20 @@ export default function Register() {
               <Field label="Jenis kelamin" htmlFor="gender" error={biodataErrors.gender}>
                 <SelectInput
                   id="gender"
-                  name="gender"
                   value={biodata.gender}
+                  options={GENDER_SELECT_OPTIONS}
                   error={biodataErrors.gender}
-                  onChange={(event) => setBiodataField("gender", event.target.value as ClientBiodataForm["gender"])}
-                >
-                  <option value="">Pilih jenis kelamin</option>
-                  {GENDER_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </SelectInput>
+                  onChange={(value) => setBiodataField("gender", value)}
+                />
               </Field>
               <Field label="Agama" htmlFor="religion" error={biodataErrors.religion}>
                 <SelectInput
                   id="religion"
-                  name="religion"
                   value={biodata.religion}
+                  options={textOptions(RELIGIONS, "Pilih agama")}
                   error={biodataErrors.religion}
-                  onChange={(event) => setBiodataField("religion", event.target.value)}
-                >
-                  <option value="">Pilih agama</option>
-                  {RELIGIONS.map((religion) => (
-                    <option key={religion} value={religion}>{religion}</option>
-                  ))}
-                </SelectInput>
+                  onChange={(value) => setBiodataField("religion", value)}
+                />
               </Field>
               <Field label="Tempat lahir" htmlFor="birthplace" error={biodataErrors.birthplace}>
                 <TextInput
@@ -475,16 +471,11 @@ export default function Register() {
               <Field label="Fakultas" htmlFor="faculty" error={biodataErrors.faculty}>
                 <SelectInput
                   id="faculty"
-                  name="faculty"
                   value={biodata.faculty}
+                  options={textOptions(FACULTIES, "Pilih fakultas")}
                   error={biodataErrors.faculty}
-                  onChange={(event) => setFaculty(event.target.value)}
-                >
-                  <option value="">Pilih fakultas</option>
-                  {FACULTIES.map((faculty) => (
-                    <option key={faculty} value={faculty}>{faculty}</option>
-                  ))}
-                </SelectInput>
+                  onChange={setFaculty}
+                />
               </Field>
               <Field
                 label="Program studi"
@@ -494,32 +485,22 @@ export default function Register() {
               >
                 <SelectInput
                   id="studyProgram"
-                  name="studyProgram"
                   value={biodata.study_program}
+                  options={textOptions(getStudyPrograms(biodata.faculty), "Pilih program studi")}
                   error={biodataErrors.study_program}
                   disabled={!biodata.faculty}
                   className="disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
-                  onChange={(event) => setBiodataField("study_program", event.target.value)}
-                >
-                  <option value="">Pilih program studi</option>
-                  {getStudyPrograms(biodata.faculty).map((program) => (
-                    <option key={program} value={program}>{program}</option>
-                  ))}
-                </SelectInput>
+                  onChange={(value) => setBiodataField("study_program", value)}
+                />
               </Field>
               <Field label="Pendidikan terakhir" htmlFor="education" error={biodataErrors.education}>
                 <SelectInput
                   id="education"
-                  name="education"
                   value={biodata.education}
+                  options={textOptions(EDUCATION_LEVELS, "Pilih pendidikan terakhir")}
                   error={biodataErrors.education}
-                  onChange={(event) => setBiodataField("education", event.target.value)}
-                >
-                  <option value="">Pilih pendidikan terakhir</option>
-                  {EDUCATION_LEVELS.map((level) => (
-                    <option key={level} value={level}>{level}</option>
-                  ))}
-                </SelectInput>
+                  onChange={(value) => setBiodataField("education", value)}
+                />
               </Field>
               <Field label="Alamat rumah" htmlFor="address" error={biodataErrors.address} className="sm:col-span-2">
                 <TextAreaInput

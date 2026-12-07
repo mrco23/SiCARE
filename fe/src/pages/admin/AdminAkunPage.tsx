@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   PageContainer,
   PageHeader,
+  SelectMenu,
   SkeletonTable,
   useToast,
+  type SelectMenuOption,
 } from "../../components/shared";
 import { useAuth } from "../../features/auth/useAuth";
 import { adminApi } from "../../lib/adminApi";
@@ -48,6 +50,13 @@ import {
 type Tab = AdminAccountTab;
 type StatusFilter = "all" | AccountStatusApi;
 
+const STATUS_FILTER_OPTIONS: SelectMenuOption<StatusFilter>[] = [
+  { value: "all", label: "Semua status" },
+  { value: "active", label: "Aktif" },
+  { value: "pending", label: "Menunggu verifikasi" },
+  { value: "disabled", label: "Nonaktif" },
+];
+
 type ManagedAccount = {
   id: string;
   name: string;
@@ -80,6 +89,17 @@ type FormState = {
 };
 
 const ROLES: Role[] = ["Konselor", "Kepala LMI"];
+const ROLE_OPTIONS: SelectMenuOption<Role>[] = ROLES.map((r) => ({ value: r, label: r }));
+const ACCOUNT_STATUS_OPTIONS: SelectMenuOption<AccountStatusApi>[] = [
+  { value: "active", label: "Aktif" },
+  { value: "pending", label: "Menunggu" },
+  { value: "disabled", label: "Nonaktif" },
+];
+const GENDER_FORM_OPTIONS: SelectMenuOption<GenderApi | "">[] = [
+  { value: "", label: "Pilih jenis kelamin", placeholder: true },
+  { value: "male", label: "Laki-laki" },
+  { value: "female", label: "Perempuan" },
+];
 // Akun admin sengaja tidak ditampilkan di halaman ini (tanpa tab maupun baris).
 const TABS: Tab[] = ["Semua", "Konselor", "Klien", "Kepala LMI"];
 
@@ -489,17 +509,13 @@ export default function AdminAkunPage() {
           })}
         </div>
 
-        <select
+        <SelectMenu
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+          options={STATUS_FILTER_OPTIONS}
+          onChange={setStatusFilter}
           aria-label="Filter status akun"
           className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30"
-        >
-          <option value="all">Semua status</option>
-          <option value="active">Aktif</option>
-          <option value="pending">Menunggu verifikasi</option>
-          <option value="disabled">Nonaktif</option>
-        </select>
+        />
 
         <div className="relative flex-1">
           <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -730,58 +746,41 @@ export default function AdminAkunPage() {
                   <label className="text-xs font-semibold text-slate-600">
                     Peran
                   </label>
-                  <select
-                      value={form.role}
-                      disabled={submitting}
-                      onChange={(e) =>
-                        setForm({ ...form, role: e.target.value as Role })
-                      }
-                      className={`${inputClass} bg-white`}
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
+                  <SelectMenu
+                    aria-label="Peran"
+                    value={form.role}
+                    options={ROLE_OPTIONS}
+                    disabled={submitting}
+                    onChange={(role) => setForm({ ...form, role })}
+                    className={`${inputClass} bg-white`}
+                  />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-600">
                     Status
                   </label>
-                  <select
+                  <SelectMenu
+                    aria-label="Status"
                     value={form.status}
+                    options={ACCOUNT_STATUS_OPTIONS}
                     disabled={submitting}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        status: e.target.value as AccountStatusApi,
-                      })
-                    }
+                    onChange={(status) => setForm({ ...form, status })}
                     className={`${inputClass} bg-white`}
-                  >
-                    <option value="active">Aktif</option>
-                    <option value="pending">Menunggu</option>
-                    <option value="disabled">Nonaktif</option>
-                  </select>
+                  />
                 </div>
               </div>
               <div>
                 <label className="text-xs font-semibold text-slate-600">
                   Jenis kelamin
                 </label>
-                <select
+                <SelectMenu
+                  aria-label="Jenis kelamin"
                   value={form.gender}
+                  options={GENDER_FORM_OPTIONS}
                   disabled={submitting}
-                  onChange={(e) =>
-                    setForm({ ...form, gender: e.target.value as GenderApi | "" })
-                  }
+                  onChange={(gender) => setForm({ ...form, gender })}
                   className={`${inputClass} bg-white`}
-                >
-                  <option value="">Pilih jenis kelamin</option>
-                  <option value="male">Laki-laki</option>
-                  <option value="female">Perempuan</option>
-                </select>
+                />
               </div>
               {form.role === "Konselor" && (
                 <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">

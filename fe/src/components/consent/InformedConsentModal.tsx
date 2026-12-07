@@ -13,6 +13,8 @@ import {
   User,
 } from "lucide-react";
 import { SignaturePad } from "./SignaturePad";
+import SelectMenu, { type SelectMenuOption } from "../shared/SelectMenu";
+import { textOptions } from "../../lib/selectOptions";
 import { consentApi } from "../../lib/consentApi";
 import {
   FACULTIES,
@@ -25,6 +27,11 @@ import type { ConsentIdentityDto, InformedConsentDto } from "../../types/api";
 
 /** Consent baru dapat ditandatangani mulai 15 menit sebelum sesi (sama dengan aturan server). */
 const CONSENT_SIGN_LEAD_MINUTES = 15;
+
+const GENDER_IDENTITY_OPTIONS: SelectMenuOption<"Laki-laki" | "Perempuan">[] = [
+  { value: "Laki-laki", label: "Laki-laki" },
+  { value: "Perempuan", label: "Perempuan" },
+];
 
 interface InformedConsentModalProps {
   bookingId: string;
@@ -353,48 +360,42 @@ export const InformedConsentModal: React.FC<InformedConsentModalProps> = ({
 
                   <div>
                     <label className="block text-slate-600 font-medium mb-1">Fakultas *</label>
-                    <select
+                    <SelectMenu
+                      aria-label="Fakultas"
                       value={identity.faculty}
-                      onChange={(e) => handleFacultyChange(e.target.value)}
+                      options={textOptions(withCurrentOption(FACULTIES, identity.faculty), "Pilih fakultas")}
+                      onChange={handleFacultyChange}
                       className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none bg-white disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
                       required
-                    >
-                      <option value="">Pilih fakultas</option>
-                      {withCurrentOption(FACULTIES, identity.faculty).map((faculty) => (
-                        <option key={faculty} value={faculty}>{faculty}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>
                     <label className="block text-slate-600 font-medium mb-1">Program Studi *</label>
-                    <select
+                    <SelectMenu
+                      aria-label="Program Studi"
                       value={identity.study_program}
-                      onChange={(e) => handleIdentityChange("study_program", e.target.value)}
+                      options={textOptions(
+                        withCurrentOption(getStudyPrograms(identity.faculty), identity.study_program),
+                        identity.faculty ? "Pilih program studi" : "Pilih fakultas terlebih dahulu",
+                      )}
+                      onChange={(value) => handleIdentityChange("study_program", value)}
                       disabled={!identity.faculty}
                       className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none bg-white disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
                       required
-                    >
-                      <option value="">{identity.faculty ? "Pilih program studi" : "Pilih fakultas terlebih dahulu"}</option>
-                      {withCurrentOption(getStudyPrograms(identity.faculty), identity.study_program).map((program) => (
-                        <option key={program} value={program}>{program}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>
                     <label className="block text-slate-600 font-medium mb-1">Agama *</label>
-                    <select
+                    <SelectMenu
+                      aria-label="Agama"
                       value={identity.religion}
-                      onChange={(e) => handleIdentityChange("religion", e.target.value)}
+                      options={textOptions(withCurrentOption(RELIGIONS, identity.religion), "Pilih agama")}
+                      onChange={(value) => handleIdentityChange("religion", value)}
                       className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none bg-white disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
                       required
-                    >
-                      <option value="">Pilih agama</option>
-                      {withCurrentOption(RELIGIONS, identity.religion).map((religion) => (
-                        <option key={religion} value={religion}>{religion}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>
@@ -447,15 +448,14 @@ export const InformedConsentModal: React.FC<InformedConsentModalProps> = ({
 
                   <div>
                     <label className="block text-slate-600 font-medium mb-1">Jenis Kelamin *</label>
-                    <select
+                    <SelectMenu
+                      aria-label="Jenis Kelamin"
                       value={identity.gender}
-                      onChange={(e) => handleIdentityChange("gender", e.target.value as "Laki-laki" | "Perempuan")}
+                      options={GENDER_IDENTITY_OPTIONS}
+                      onChange={(value) => handleIdentityChange("gender", value)}
                       className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                       required
-                    >
-                      <option value="Laki-laki">Laki-laki</option>
-                      <option value="Perempuan">Perempuan</option>
-                    </select>
+                    />
                   </div>
 
                   <div>
