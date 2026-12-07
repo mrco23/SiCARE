@@ -3651,3 +3651,12 @@ Menyusun Architectural Decision Record (ADR) dan dokumen evaluasi mendalam (*Spi
 - **Pemeriksaan (variabel Supabase/Fonnte dikosongkan):** be `npm run check` PASS (90 file); be `npm test` 444 test: 443 PASS, 1 FAIL baseline `test/admin/heroMotivations.test.js`, 0 TODO; Alur 6a–6b PASS. eslint file yang diubah: 0 error. Grant di database NOT RUN (migrasi belum diterapkan). Callback Fonnte nyata NOT RUN.
 - **Dokumentasi:** laporan audit (QA-15, QA-16, rencana perbaikan, lampiran Alur 6), `PROJECT_STATUS.md` (baris audit dan butir 5f migrasi tertunda), `FONNTE_WHATSAPP_INTEGRATION.md`.
 - **Langkah lanjut:** terapkan migrasi QA-15 bersama sinkronisasi migrasi QA-03 setelah cek status remote dan instruksi pengguna. Item wajib non-kode lain: env Vercel (QA-01), UU PDP (QA-02), backup/restore. Item kode yang tidak memblokir: QA-06/QA-07, QA-10, QA-13, QA-17.
+
+## 2026-12-07 — Cek status migrasi production (hanya baca)
+
+- **Permintaan pengguna:** cek status migrasi remote sebagai persiapan menerapkan migrasi QA-15.
+- **Perintah (tanpa penulisan):** `npx supabase migration list --remote` dan `npx supabase db push --dry-run --remote --skip-vault` terhadap project tertaut `tfzgztrvonkqsqmesmjy` (production). `npx` memasang Supabase CLI 3.5.0; versi ini menarget database lokal secara default, sehingga perintah pertama tanpa `--remote` gagal tersambung ke `127.0.0.1:54322` dan tidak menyentuh production.
+- **Hasil:** 38 migrasi lokal; 37 (sampai `20261130120000`) cocok dengan riwayat remote. Hanya `20261207120000_sicare_restrict_claim_invitation_rpc.sql` (QA-15) yang tertunda, dan dry-run push hanya akan mengirim file ini.
+- **Koreksi dokumentasi:** `PROJECT_STATUS.md` masih menandai `20261116120000`, `20261117120000`, `20261119120000`, `20261124120000`, dan `20261128150000` "belum diterapkan"; semuanya sudah ada di production, jadi catatan itu diperbarui. Butir 5f memuat hasil cek. Laporan audit QA-03 diberi catatan bahwa migrasi database sudah sinkron; redeploy backend dan smoke test belum diverifikasi.
+- **Tidak dilakukan:** migrasi QA-15 belum diterapkan; hak eksekusi RPC di production belum diperiksa langsung.
+- **Langkah lanjut:** terapkan `20261207120000` atas instruksi pengguna (`npx supabase db push --remote`), lalu pastikan RPC klaim tidak dapat dipanggil role `authenticated`. Untuk QA-03 tersisa: pastikan backend yang ter-deploy adalah versi terbaru dan jalankan smoke test.
