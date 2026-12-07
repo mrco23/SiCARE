@@ -531,3 +531,42 @@ test("Alur 5e: deployment production Vercel dengan NODE_ENV=development menolak 
     /NODE_ENV=production/,
   );
 });
+
+// ---------------------------------------------------------------------------
+// Alur 6: Webhook Fonnte (QA-16) dan hak eksekusi RPC klaim undangan (QA-15)
+// ---------------------------------------------------------------------------
+
+const WEBHOOK_SECRET_SCRIPT = `
+  const { verifyWebhookSecret } = await import(${JSON.stringify(new URL("src/routes/webhook.routes.js", BE_ROOT).href)});
+  const check = (headers, query) => verifyWebhookSecret({ headers, query });
+  console.log(JSON.stringify({
+    queryOk: check({}, { secret: "fonnte-secret-123" }),
+    queryWrong: check({}, { secret: "fonnte-secret-999" }),
+    queryArray: check({}, { secret: ["fonnte-secret-123", "x"] }),
+    missing: check({}, {}),
+    headerOk: check({ "x-fonnte-secret": "fonnte-secret-123" }, {}),
+  }));
+`;
+
+test("Alur 6a: secret webhook lewat ?secret= tetap diterima (Fonnte tidak bisa kirim header), salah/kosong ditolak", () => {
+  const key = crypto.randomBytes(32).toString("hex");
+  const result = JSON.parse(runIsolated(WEBHOOK_SECRET_SCRIPT, {
+    ...DUMMY_SUPABASE,
+    NODE_ENV: "production",
+    CONSENT_ENCRYPTION_KEY: key,
+    FONNTE_WEBHOOK_SECRET: "fonnte-secret-123",
+  }));
+  assert.deepEqual(result, { queryOk: true, queryWrong: false, queryArray: false, missing: false, headerOk: true });
+});
+
+test("Alur 6b: migrasi QA-15 mencabut eksekusi RPC klaim undangan dari authenticated", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const sql = await readFile(new URL("../supabase/migrations/20261207120000_sicare_restrict_claim_invitation_rpc.sql", BE_ROOT), "utf8");
+  const statements = sql.replace(/--.*$/gm, "");
+  assert.match(
+    statements,
+    /revoke all on function public\.sicare_claim_consent_invitation\(text, uuid\) from public, anon, authenticated;/,
+  );
+  assert.match(statements, /grant execute on function public\.sicare_claim_consent_invitation\(text, uuid\) to service_role;/);
+  assert.doesNotMatch(statements, /grant[^;]*sicare_claim_consent_invitation[^;]*authenticated/);
+});

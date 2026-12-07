@@ -263,7 +263,7 @@ Setelah 5 kali percobaan gagal, status pesan berubah menjadi `failed` secara per
 Endpoint:
 `POST /api/v1/webhooks/fonnte/message-status`
 
-- **Verifikasi Kredensial:** Memvalidasi `FONNTE_WEBHOOK_SECRET` menggunakan perbandingan waktu-konstan (`crypto.timingSafeEqual`) melalui header `x-fonnte-secret`, `x-webhook-secret`, atau query string `?secret=`.
+- **Verifikasi Kredensial:** Memvalidasi `FONNTE_WEBHOOK_SECRET` menggunakan perbandingan waktu-konstan (`crypto.timingSafeEqual`) melalui header `x-fonnte-secret`, `x-webhook-secret`, atau query string `?secret=`. Query string sengaja dipertahankan (QA-16, ditinjau 2026-12-07): Fonnte hanya menerima URL webhook per device tanpa header kustom atau signature, jadi daftarkan URL `.../message-status?secret=<FONNTE_WEBHOOK_SECRET>` di dashboard Fonnte. Secret dapat tercatat di log request platform; bila bocor, ganti `FONNTE_WEBHOOK_SECRET` dan URL di Fonnte sekaligus.
 - **Pembaruan Status:** Mencocokkan `provider_message_id` pada outbox. Mengubah status pesan dari `accepted` menjadi `delivered` (`delivered_at = now()`) ketika Fonnte mengonfirmasi status `delivered` atau `read`.
 - **Ketahanan Callback Duplikat:** Idempoten; pengiriman callback berulang tidak merusak integritas data outbox.
 - **Respons HTTP 200:** Callback untuk ID yang tidak tercatat di outbox dijawab dengan status `ignored` (HTTP 200) guna mencegah badai retry dari server Fonnte.

@@ -1,0 +1,229 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Kamus Data SiCARE</title>
+<style>
+body{font-family:"Times New Roman",serif;font-size:12pt;background:#fff;color:#000;max-width:16cm;margin:2cm auto}
+.cap{text-align:center;font-weight:bold;margin:18pt 0 4pt}
+table{width:100%;border-collapse:collapse;margin-bottom:12pt}
+th,td{border:1px solid #000;padding:6pt;text-align:center;vertical-align:middle}
+th{background:#D9E2F3;font-weight:bold;font-size:13pt}
+td.k{font-weight:bold}
+</style></head><body>
+<p class="cap">Tabel 4.1 Pengguna</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_pengguna</td><td>uuid</td><td class="k">PK</td><td>ID unik untuk setiap akun pengguna</td></tr>
+<tr><td>email</td><td>text</td><td class="k">UK</td><td>Alamat email pengguna untuk autentikasi</td></tr>
+<tr><td>kata_sandi_terenkripsi</td><td>text</td><td class="k">-</td><td>Kata sandi pengguna yang disimpan dalam bentuk terenkripsi</td></tr>
+<tr><td>email_terverifikasi_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu email pengguna diverifikasi</td></tr>
+<tr><td>terakhir_masuk_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu terakhir pengguna masuk ke sistem</td></tr>
+<tr><td>kode_identitas</td><td>text</td><td class="k">-</td><td>Nomor identitas pengguna, seperti NIM atau NIP</td></tr>
+<tr><td>nama_lengkap</td><td>text</td><td class="k">-</td><td>Nama lengkap pengguna</td></tr>
+<tr><td>peran</td><td>text</td><td class="k">-</td><td>Peran pengguna di dalam sistem</td></tr>
+<tr><td>kategori_anggota</td><td>text</td><td class="k">-</td><td>Kategori keanggotaan pengguna di lingkungan kampus</td></tr>
+<tr><td>status_akun</td><td>text</td><td class="k">-</td><td>Status akun pengguna</td></tr>
+<tr><td>no_telepon</td><td>text</td><td class="k">-</td><td>Nomor telepon pengguna</td></tr>
+<tr><td>jenis_kelamin</td><td>text</td><td class="k">-</td><td>Jenis kelamin pengguna</td></tr>
+<tr><td>no_siap</td><td>text</td><td class="k">-</td><td>Nomor SIAP milik konselor</td></tr>
+<tr><td>no_sipp_silp</td><td>text</td><td class="k">-</td><td>Nomor SIPP/SILP milik konselor</td></tr>
+<tr><td>sipp_silp_diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu nomor SIPP/SILP terakhir diperbarui</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.2 Profil Klien</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_pengguna</td><td>uuid</td><td class="k">PK, FK</td><td>ID pengguna yang menjadi pemilik profil klien</td></tr>
+<tr><td>tempat_lahir</td><td>text</td><td class="k">-</td><td>Tempat lahir klien</td></tr>
+<tr><td>tanggal_lahir</td><td>date</td><td class="k">-</td><td>Tanggal lahir klien</td></tr>
+<tr><td>agama</td><td>text</td><td class="k">-</td><td>Agama klien</td></tr>
+<tr><td>alamat</td><td>text</td><td class="k">-</td><td>Alamat tempat tinggal klien</td></tr>
+<tr><td>fakultas</td><td>text</td><td class="k">-</td><td>Fakultas asal klien</td></tr>
+<tr><td>program_studi</td><td>text</td><td class="k">-</td><td>Program studi klien</td></tr>
+<tr><td>pendidikan</td><td>text</td><td class="k">-</td><td>Jenjang pendidikan klien</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.3 Profil Konselor</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_pengguna</td><td>uuid</td><td class="k">PK, FK</td><td>ID pengguna yang menjadi pemilik profil konselor</td></tr>
+<tr><td>nama_publik</td><td>text</td><td class="k">-</td><td>Nama konselor yang ditampilkan kepada klien</td></tr>
+<tr><td>judul_singkat</td><td>text</td><td class="k">-</td><td>Judul atau keterangan singkat tentang konselor</td></tr>
+<tr><td>biografi</td><td>text</td><td class="k">-</td><td>Biografi singkat konselor</td></tr>
+<tr><td>spesialisasi</td><td>text[]</td><td class="k">-</td><td>Daftar bidang keahlian konselor</td></tr>
+<tr><td>lama_pengalaman_tahun</td><td>integer</td><td class="k">-</td><td>Lama pengalaman konselor dalam tahun</td></tr>
+<tr><td>lokasi_foto</td><td>text</td><td class="k">-</td><td>Lokasi penyimpanan file foto konselor</td></tr>
+<tr><td>hash_kata_sandi_riwayat</td><td>text</td><td class="k">-</td><td>Hash kata sandi untuk membuka riwayat konseling</td></tr>
+<tr><td>kata_sandi_riwayat_diperbarui</td><td>timestamptz</td><td class="k">-</td><td>Waktu kata sandi riwayat terakhir diperbarui</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.4 Pendidikan Konselor</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_pendidikan</td><td>uuid</td><td class="k">PK</td><td>ID unik untuk setiap riwayat pendidikan konselor</td></tr>
+<tr><td>id_konselor</td><td>uuid</td><td class="k">FK</td><td>ID konselor pemilik riwayat pendidikan</td></tr>
+<tr><td>institusi</td><td>text</td><td class="k">-</td><td>Nama institusi pendidikan</td></tr>
+<tr><td>gelar</td><td>text</td><td class="k">-</td><td>Gelar yang diperoleh konselor</td></tr>
+<tr><td>tahun_lulus</td><td>smallint</td><td class="k">-</td><td>Tahun kelulusan konselor</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.5 Periode Akademik</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_periode</td><td>uuid</td><td class="k">PK</td><td>ID unik untuk setiap periode akademik</td></tr>
+<tr><td>tahun_akademik</td><td>text</td><td class="k">-</td><td>Tahun akademik, misalnya 2026/2027</td></tr>
+<tr><td>semester</td><td>text</td><td class="k">-</td><td>Semester pada periode akademik</td></tr>
+<tr><td>tanggal_mulai</td><td>date</td><td class="k">-</td><td>Tanggal dimulainya periode akademik</td></tr>
+<tr><td>tanggal_selesai</td><td>date</td><td class="k">-</td><td>Tanggal berakhirnya periode akademik</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.6 Slot Ketersediaan</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_slot</td><td>uuid</td><td class="k">PK</td><td>ID unik untuk setiap slot ketersediaan</td></tr>
+<tr><td>id_konselor</td><td>uuid</td><td class="k">FK</td><td>ID konselor pemilik slot</td></tr>
+<tr><td>id_periode</td><td>uuid</td><td class="k">FK</td><td>ID periode akademik tempat slot berlaku</td></tr>
+<tr><td>waktu_mulai</td><td>timestamptz</td><td class="k">-</td><td>Waktu mulai slot ketersediaan</td></tr>
+<tr><td>waktu_selesai</td><td>timestamptz</td><td class="k">-</td><td>Waktu selesai slot ketersediaan</td></tr>
+<tr><td>status</td><td>text</td><td class="k">-</td><td>Status ketersediaan slot</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.7 Permintaan</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_permintaan</td><td>uuid</td><td class="k">PK</td><td>ID unik untuk setiap permintaan konseling</td></tr>
+<tr><td>id_klien</td><td>uuid</td><td class="k">FK</td><td>ID klien yang mengajukan permintaan</td></tr>
+<tr><td>id_konselor</td><td>uuid</td><td class="k">FK</td><td>ID konselor yang dipilih atau ditugaskan</td></tr>
+<tr><td>id_slot</td><td>uuid</td><td class="k">FK</td><td>ID slot ketersediaan yang dipesan</td></tr>
+<tr><td>jenis_layanan</td><td>text</td><td class="k">-</td><td>Jenis layanan konseling yang diminta</td></tr>
+<tr><td>nama_kelompok</td><td>text</td><td class="k">-</td><td>Nama kelompok untuk konseling kelompok</td></tr>
+<tr><td>jumlah_peserta</td><td>integer</td><td class="k">-</td><td>Jumlah peserta dalam permintaan</td></tr>
+<tr><td>waktu_mulai</td><td>timestamptz</td><td class="k">-</td><td>Waktu mulai konseling yang diminta</td></tr>
+<tr><td>waktu_selesai</td><td>timestamptz</td><td class="k">-</td><td>Waktu selesai konseling yang diminta</td></tr>
+<tr><td>status</td><td>text</td><td class="k">-</td><td>Status permintaan konseling</td></tr>
+<tr><td>alasan_pembatalan</td><td>text</td><td class="k">-</td><td>Alasan permintaan dibatalkan</td></tr>
+<tr><td>alasan_penjadwalan_ulang</td><td>text</td><td class="k">-</td><td>Alasan permintaan dijadwalkan ulang</td></tr>
+<tr><td>kedaluwarsa_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu permintaan menjadi kedaluwarsa</td></tr>
+<tr><td>alasan_kedaluwarsa</td><td>text</td><td class="k">-</td><td>Alasan permintaan menjadi kedaluwarsa</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.8 Peserta Permintaan</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_peserta</td><td>uuid</td><td class="k">PK</td><td>ID unik untuk setiap peserta permintaan</td></tr>
+<tr><td>id_permintaan</td><td>uuid</td><td class="k">FK</td><td>ID permintaan tempat peserta terdaftar</td></tr>
+<tr><td>id_pengguna</td><td>uuid</td><td class="k">FK</td><td>ID akun pengguna peserta, jika peserta memiliki akun</td></tr>
+<tr><td>jenis_peserta</td><td>text</td><td class="k">-</td><td>Jenis peserta dalam permintaan</td></tr>
+<tr><td>nama_tampilan</td><td>text</td><td class="k">-</td><td>Nama peserta yang ditampilkan</td></tr>
+<tr><td>nama_lengkap</td><td>text</td><td class="k">-</td><td>Nama lengkap peserta</td></tr>
+<tr><td>nim</td><td>text</td><td class="k">-</td><td>Nomor Induk Mahasiswa peserta</td></tr>
+<tr><td>fakultas</td><td>text</td><td class="k">-</td><td>Fakultas asal peserta</td></tr>
+<tr><td>program_studi</td><td>text</td><td class="k">-</td><td>Program studi peserta</td></tr>
+<tr><td>tempat_lahir</td><td>text</td><td class="k">-</td><td>Tempat lahir peserta</td></tr>
+<tr><td>tanggal_lahir</td><td>date</td><td class="k">-</td><td>Tanggal lahir peserta</td></tr>
+<tr><td>jenis_kelamin</td><td>text</td><td class="k">-</td><td>Jenis kelamin peserta</td></tr>
+<tr><td>agama</td><td>text</td><td class="k">-</td><td>Agama peserta</td></tr>
+<tr><td>pendidikan</td><td>text</td><td class="k">-</td><td>Jenjang pendidikan peserta</td></tr>
+<tr><td>alamat</td><td>text</td><td class="k">-</td><td>Alamat tempat tinggal peserta</td></tr>
+<tr><td>no_telepon</td><td>text</td><td class="k">-</td><td>Nomor telepon peserta</td></tr>
+<tr><td>adalah_perwakilan</td><td>boolean</td><td class="k">-</td><td>Penanda apakah peserta merupakan perwakilan kelompok</td></tr>
+<tr><td>adalah_utama</td><td>boolean</td><td class="k">-</td><td>Penanda apakah peserta merupakan peserta utama</td></tr>
+<tr><td>status_peserta</td><td>text</td><td class="k">-</td><td>Status keikutsertaan peserta</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.9 Formulir Intake</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_permintaan</td><td>uuid</td><td class="k">PK, FK</td><td>ID permintaan yang dilengkapi formulir intake</td></tr>
+<tr><td>id_klien</td><td>uuid</td><td class="k">FK</td><td>ID klien yang mengisi formulir intake</td></tr>
+<tr><td>jawaban</td><td>jsonb</td><td class="k">-</td><td>Jawaban klien pada formulir intake</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.10 Informed Consents</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_informed_consent</td><td>uuid</td><td class="k">PK</td><td>ID unik untuk setiap informed consent</td></tr>
+<tr><td>id_permintaan</td><td>uuid</td><td class="k">FK</td><td>ID permintaan yang memerlukan informed consent</td></tr>
+<tr><td>id_sesi</td><td>uuid</td><td class="k">FK</td><td>ID sesi konseling yang terkait dengan informed consent</td></tr>
+<tr><td>id_peserta</td><td>uuid</td><td class="k">FK</td><td>ID peserta yang memberikan persetujuan</td></tr>
+<tr><td>id_penanda_tangan</td><td>uuid</td><td class="k">FK</td><td>ID pengguna yang menandatangani informed consent</td></tr>
+<tr><td>status</td><td>text</td><td class="k">-</td><td>Status informed consent</td></tr>
+<tr><td>nama_penanda_tangan</td><td>text</td><td class="k">-</td><td>Nama penanda tangan pada saat menandatangani</td></tr>
+<tr><td>data_identitas</td><td>jsonb</td><td class="k">-</td><td>Salinan data identitas penanda tangan pada saat menandatangani</td></tr>
+<tr><td>ditandatangani_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu informed consent ditandatangani</td></tr>
+<tr><td>lokasi_dokumen</td><td>text</td><td class="k">-</td><td>Lokasi penyimpanan dokumen informed consent yang telah ditandatangani</td></tr>
+<tr><td>hash_dokumen</td><td>text</td><td class="k">-</td><td>Nilai hash dokumen untuk memeriksa keaslian file</td></tr>
+<tr><td>ukuran_dokumen_byte</td><td>bigint</td><td class="k">-</td><td>Ukuran file dokumen dalam byte</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.11 Sesi Konseling</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_sesi</td><td>uuid</td><td class="k">PK</td><td>ID unik untuk setiap sesi konseling</td></tr>
+<tr><td>id_permintaan</td><td>uuid</td><td class="k">FK, UK</td><td>ID permintaan yang menghasilkan sesi konseling</td></tr>
+<tr><td>id_konselor</td><td>uuid</td><td class="k">FK</td><td>ID konselor yang menangani sesi</td></tr>
+<tr><td>waktu_mulai</td><td>timestamptz</td><td class="k">-</td><td>Waktu mulai sesi yang dijadwalkan</td></tr>
+<tr><td>waktu_selesai</td><td>timestamptz</td><td class="k">-</td><td>Waktu selesai sesi yang dijadwalkan</td></tr>
+<tr><td>status</td><td>text</td><td class="k">-</td><td>Status sesi konseling</td></tr>
+<tr><td>ruangan</td><td>text</td><td class="k">-</td><td>Ruangan tempat sesi berlangsung</td></tr>
+<tr><td>dimulai_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu sesi benar-benar dimulai</td></tr>
+<tr><td>diselesaikan_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu sesi diselesaikan</td></tr>
+<tr><td>alasan_tidak_hadir</td><td>text</td><td class="k">-</td><td>Alasan klien tidak hadir pada sesi</td></tr>
+<tr><td>tidak_hadir_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu sesi dicatat sebagai tidak hadir</td></tr>
+<tr><td>selesai_otomatis_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu sesi diselesaikan secara otomatis oleh sistem</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.12 Catatan Sesi</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_sesi</td><td>uuid</td><td class="k">PK, FK</td><td>ID sesi konseling yang dicatat</td></tr>
+<tr><td>id_konselor</td><td>uuid</td><td class="k">FK</td><td>ID konselor yang menulis catatan</td></tr>
+<tr><td>catatan_konselor</td><td>text</td><td class="k">-</td><td>Catatan konselor mengenai sesi</td></tr>
+<tr><td>catatan_klien</td><td>text</td><td class="k">-</td><td>Catatan untuk klien dari sesi</td></tr>
+<tr><td>tindak_lanjut</td><td>text</td><td class="k">-</td><td>Rencana tindak lanjut setelah sesi</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.13 Umpan Balik</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_umpan_balik</td><td>uuid</td><td class="k">PK</td><td>ID unik untuk setiap umpan balik</td></tr>
+<tr><td>id_sesi</td><td>uuid</td><td class="k">FK</td><td>ID sesi konseling yang dinilai</td></tr>
+<tr><td>id_klien</td><td>uuid</td><td class="k">FK</td><td>ID klien yang memberikan umpan balik</td></tr>
+<tr><td>id_konselor</td><td>uuid</td><td class="k">FK</td><td>ID konselor yang menerima umpan balik</td></tr>
+<tr><td>penilaian</td><td>smallint</td><td class="k">-</td><td>Nilai penilaian yang diberikan klien</td></tr>
+<tr><td>komentar</td><td>text</td><td class="k">-</td><td>Komentar klien terhadap sesi</td></tr>
+<tr><td>status_moderasi</td><td>text</td><td class="k">-</td><td>Status moderasi umpan balik</td></tr>
+<tr><td>status_tinjauan</td><td>text</td><td class="k">-</td><td>Status tinjauan umpan balik</td></tr>
+<tr><td>alasan_dinonaktifkan</td><td>text</td><td class="k">-</td><td>Alasan umpan balik dinonaktifkan</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.14 Logo Beranda</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_logo</td><td>smallint</td><td class="k">PK</td><td>ID unik untuk logo beranda</td></tr>
+<tr><td>lokasi_file</td><td>text</td><td class="k">-</td><td>Lokasi penyimpanan file logo</td></tr>
+<tr><td>teks_alternatif</td><td>text</td><td class="k">-</td><td>Teks alternatif untuk gambar logo</td></tr>
+<tr><td>diperbarui_oleh</td><td>uuid</td><td class="k">FK</td><td>ID pengguna yang terakhir memperbarui logo</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+<p class="cap">Tabel 4.15 Motivasi Beranda</p>
+<table>
+<tr><th style="width:24%">Nama Kolom</th><th style="width:17%">Tipe Data</th><th style="width:15%">Atribut</th><th>Deskripsi</th></tr>
+<tr><td>id_motivasi</td><td>uuid</td><td class="k">PK</td><td>ID unik untuk setiap kalimat motivasi</td></tr>
+<tr><td>isi</td><td>text</td><td class="k">-</td><td>Isi kalimat motivasi yang ditampilkan di beranda</td></tr>
+<tr><td>aktif</td><td>boolean</td><td class="k">-</td><td>Penanda apakah kalimat motivasi sedang ditampilkan</td></tr>
+<tr><td>dibuat_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data dibuat</td></tr>
+<tr><td>diperbarui_pada</td><td>timestamptz</td><td class="k">-</td><td>Waktu data terakhir diperbarui</td></tr>
+</table>
+</body></html>
