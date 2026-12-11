@@ -6,7 +6,7 @@ import {
   PageHeader,
   AcademicPeriodFilter,
   SelectMenu,
-  SkeletonList,
+  Skeleton,
   useToast,
   type SelectMenuOption,
 } from "../shared";
@@ -129,6 +129,102 @@ function Stars({
         />
       ))}
     </span>
+  );
+}
+
+/* ========================= SKELETON ========================= */
+/** Skeleton dua kartu ringkasan: total + status + rata-rata, dan distribusi bintang. */
+function FeedbackSummarySkeleton() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="grid grid-cols-1 gap-4 lg:grid-cols-3"
+    >
+      <span className="sr-only">Memuat ringkasan feedback...</span>
+      <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div>
+            <Skeleton className="mb-2 h-3 w-28" />
+            <Skeleton className="h-10 w-14" />
+          </div>
+          <Skeleton className="h-12 w-12 shrink-0 rounded-2xl" />
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Skeleton className="h-7 w-24 rounded-full" />
+          <Skeleton className="h-7 w-28 rounded-full" />
+          <Skeleton className="h-7 w-32 rounded-full" />
+        </div>
+
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <Skeleton className="mb-2 h-3 w-28" />
+          <div className="flex h-9 items-center gap-3">
+            <Skeleton className="h-8 w-12" />
+            <Skeleton className="h-5 w-28" />
+          </div>
+        </div>
+      </div>
+
+      {/* Tinggi baris judul dan deskripsi disamakan dengan kartu asli (24 + 4, 16 + 16 px). */}
+      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
+        <Skeleton className="mt-1 mb-3 h-4 w-36" />
+        <Skeleton className="mb-4 h-3 w-60 max-w-full" />
+        <div className="space-y-2.5">
+          {[0, 1, 2, 3, 4].map((row) => (
+            <div key={row} className="flex h-6 items-center gap-3 px-2">
+              <Skeleton className="h-3 w-10" />
+              <Skeleton className="h-2.5 flex-1 rounded-full" />
+              <Skeleton className="h-3 w-16" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Skeleton daftar feedback yang meniru baris moderasi (tanpa tombol aksi bila hanya-lihat). */
+function FeedbackRowsSkeleton({
+  rows = 5,
+  readOnly,
+}: {
+  rows?: number;
+  readOnly: boolean;
+}) {
+  return (
+    <div role="status" aria-live="polite" className="divide-y divide-slate-100">
+      <span className="sr-only">Memuat feedback dari server...</span>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="flex gap-4 p-6">
+          <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <div className="flex flex-wrap items-center gap-3">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="h-5 w-24 rounded-full" />
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </div>
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <div className="mt-2.5 space-y-2">
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className={`h-3 ${index % 2 === 0 ? "w-3/4" : "w-1/2"}`} />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <Skeleton className="h-5 w-32 rounded-full" />
+              {!readOnly && (
+                <div className="flex gap-2">
+                  <Skeleton className="h-7 w-24 rounded-full" />
+                  <Skeleton className="h-7 w-28 rounded-full" />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -448,93 +544,97 @@ export default function FeedbackModerationView({
       )}
 
       {/* Ringkasan */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">
-                Total Feedback
-              </p>
-              <h3 className="text-4xl font-bold">{total}</h3>
-            </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-[#15803d]">
-              <MessageSquareText className="h-5 w-5" />
-            </div>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Badge bordered className="border-amber-200 bg-amber-50 text-amber-800">
-              <Clock className="h-3 w-3" />
-              {pendingCount} menunggu
-            </Badge>
-            <Badge bordered className="border-emerald-200 bg-emerald-50 text-primary">
-              <Eye className="h-3 w-3" />
-              {shownCount} ditampilkan
-            </Badge>
-            <Badge bordered className="border-rose-200 bg-rose-50 text-rose-700">
-              <Ban className="h-3 w-3" />
-              {disabledCount} dinonaktifkan
-            </Badge>
-          </div>
-
-          <div className="mt-5 border-t border-slate-100 pt-4">
-            <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">
-              Rata-rata Rating
-            </p>
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="text-3xl font-bold">{avg.toFixed(1)}</span>
-                <Stars value={avg} className="h-5 w-5" />
+      {loading ? (
+        <FeedbackSummarySkeleton />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Total Feedback
+                </p>
+                <h3 className="text-4xl font-bold">{total}</h3>
               </div>
-              {stats && (
-                <span className="text-[11px] font-medium text-slate-400">
-                  Total sistem:{" "}
-                  {(stats.moderation.pending ?? 0) +
-                    (stats.moderation.shown ?? 0) +
-                    (stats.moderation.disabled ?? 0)}
-                </span>
-              )}
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-[#15803d]">
+                <MessageSquareText className="h-5 w-5" />
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Badge bordered className="border-amber-200 bg-amber-50 text-amber-800">
+                <Clock className="h-3 w-3" />
+                {pendingCount} menunggu
+              </Badge>
+              <Badge bordered className="border-emerald-200 bg-emerald-50 text-primary">
+                <Eye className="h-3 w-3" />
+                {shownCount} ditampilkan
+              </Badge>
+              <Badge bordered className="border-rose-200 bg-rose-50 text-rose-700">
+                <Ban className="h-3 w-3" />
+                {disabledCount} dinonaktifkan
+              </Badge>
+            </div>
+
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">
+                Rata-rata Rating
+              </p>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl font-bold">{avg.toFixed(1)}</span>
+                  <Stars value={avg} className="h-5 w-5" />
+                </div>
+                {stats && (
+                  <span className="text-[11px] font-medium text-slate-400">
+                    Total sistem:{" "}
+                    {(stats.moderation.pending ?? 0) +
+                      (stats.moderation.shown ?? 0) +
+                      (stats.moderation.disabled ?? 0)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
+            <h3 className="mb-1 text-base font-bold">Distribusi Bintang</h3>
+            <p className="mb-4 text-xs text-slate-400">
+              Klik baris untuk memfilter daftar feedback.
+            </p>
+            <div className="space-y-2.5">
+              {[5, 4, 3, 2, 1].map((n) => {
+                const count = base.filter((f) => f.rating === n).length;
+                const pct = total ? Math.round((count / total) * 100) : 0;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => toggleStar(n)}
+                    className={`flex w-full items-center gap-3 rounded-lg px-2 py-1 text-xs ${
+                      star === n ? "bg-[#f0fdf4]" : "hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className="flex w-10 items-center gap-1 text-left font-bold text-slate-600">
+                      {n}{" "}
+                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                    </span>
+                    <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                      <span
+                        className="block h-full rounded-full bg-[#15803d] transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </span>
+                    <span className="w-16 text-right font-semibold text-slate-500">
+                      {count} ({pct}%)
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
-
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
-          <h3 className="mb-1 text-base font-bold">Distribusi Bintang</h3>
-          <p className="mb-4 text-xs text-slate-400">
-            Klik baris untuk memfilter daftar feedback.
-          </p>
-          <div className="space-y-2.5">
-            {[5, 4, 3, 2, 1].map((n) => {
-              const count = base.filter((f) => f.rating === n).length;
-              const pct = total ? Math.round((count / total) * 100) : 0;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => toggleStar(n)}
-                  className={`flex w-full items-center gap-3 rounded-lg px-2 py-1 text-xs ${
-                    star === n ? "bg-[#f0fdf4]" : "hover:bg-slate-50"
-                  }`}
-                >
-                  <span className="flex w-10 items-center gap-1 text-left font-bold text-slate-600">
-                    {n}{" "}
-                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                  </span>
-                  <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                    <span
-                      className="block h-full rounded-full bg-[#15803d] transition-all"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </span>
-                  <span className="w-16 text-right font-semibold text-slate-500">
-                    {count} ({pct}%)
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* Filter periode: tepat di atas daftar feedback */}
       <div className="relative z-20 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -558,9 +658,13 @@ export default function FeedbackModerationView({
         <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-6 lg:flex-row lg:items-center">
           <div>
             <h3 className="text-base font-bold">Daftar Feedback</h3>
-            <p className="text-xs text-slate-400">
-              Menampilkan {rows.length} dari {total} feedback
-            </p>
+            {loading ? (
+              <Skeleton className="mt-1 h-3 w-40" />
+            ) : (
+              <p className="text-xs text-slate-400">
+                Menampilkan {rows.length} dari {total} feedback
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -618,18 +722,27 @@ export default function FeedbackModerationView({
                 }`}
               >
                 {tab.label}
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                    active
-                      ? "bg-white/20 text-white"
-                      : tab.key === FEEDBACK_MODERATION_STATUS.PENDING &&
-                          tab.count > 0
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-slate-100 text-slate-500"
-                  }`}
-                >
-                  {tab.count}
-                </span>
+                {loading ? (
+                  <span
+                    aria-hidden="true"
+                    className={`block h-4 w-5 animate-pulse rounded-full ${
+                      active ? "bg-white/30" : "bg-slate-200/80"
+                    }`}
+                  />
+                ) : (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : tab.key === FEEDBACK_MODERATION_STATUS.PENDING &&
+                            tab.count > 0
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -661,7 +774,7 @@ export default function FeedbackModerationView({
 
         {/* List */}
         {loading ? (
-          <SkeletonList bare rows={5} label="Memuat feedback dari server..." />
+          <FeedbackRowsSkeleton rows={5} readOnly={readOnly} />
         ) : rows.length > 0 ? (
           <div className="divide-y divide-slate-100">
             {rows.map((f) => {
