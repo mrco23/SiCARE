@@ -7,9 +7,11 @@ import {
   CheckCircle2,
   Calendar,
   CalendarClock,
+  ChevronRight,
   Clock,
   FileText,
   Info,
+  MoreHorizontal,
   Search,
   SlidersHorizontal,
   Users,
@@ -30,6 +32,10 @@ import {
   type BookingDecisionAction,
 } from "../../components/counselor/BookingDecisionModal";
 import { ClientIntakeView } from "../../components/counselor/ClientIntakeView";
+import {
+  SessionActionMenu,
+  type SessionMenuItem,
+} from "../../components/counselor/SessionActionMenu";
 import {
   formatBookingClientTitle,
   formatBookingRepresentative,
@@ -69,6 +75,13 @@ const SORT_OPTIONS: SelectMenuOption<SortOrder>[] = [
   { value: "terlama", label: "Terlama (Prioritas Antrean)" },
   { value: "terbaru", label: "Terbaru Diajukan" },
 ];
+
+/** Warna item lembar aksi layar kecil, selaras dengan nada menu ⋯ desktop. */
+const SHEET_TONE: Record<NonNullable<SessionMenuItem["tone"]>, string> = {
+  default: "text-gray-800",
+  warning: "text-amber-800",
+  danger: "text-red-600",
+};
 
 function getStatusBadge(status: BookingStatusApi, expiredReason?: BookingRecordBaseDto["expired_reason"]) {
   switch (status) {
@@ -123,6 +136,8 @@ export default function KonselorPermintaanPage() {
   // Layar kecil: jenis dan urutan dipilih lewat lembar bawah.
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  // Layar kecil: tombol ⋯ kartu menunggu membuka lembar aksi (pola Aktivitas).
+  const [actionSheetBookingId, setActionSheetBookingId] = useState<string | null>(null);
 
   const [decisionModal, setDecisionModal] = useState<{
     booking: BookingRecordBaseDto;
@@ -249,6 +264,40 @@ export default function KonselorPermintaanPage() {
     () => bookings.find((b) => b.id === selectedBookingId) ?? null,
     [bookings, selectedBookingId],
   );
+
+  const actionSheetBooking = actionSheetBookingId
+    ? bookings.find(
+        (b) => b.id === actionSheetBookingId && b.status === "waiting_confirmation",
+      ) ?? null
+    : null;
+
+  /**
+   * Aksi permintaan menunggu selain "Terima" untuk menu ⋯ (kartu desktop) dan lembar
+   * aksi (layar kecil). Jadwal ulang dari status menunggu sudah diizinkan
+   * `sicare_transition_booking`; keputusan pengguna 2026-12-13.
+   */
+  const requestMenuItems = (booking: BookingRecordBaseDto): SessionMenuItem[] => [
+    {
+      label: "Lihat detail & formulir",
+      icon: Info,
+      onSelect: () => setSelectedBookingId(booking.id),
+    },
+    {
+      label: "Minta jadwal ulang",
+      icon: CalendarClock,
+      tone: "warning",
+      hint: "Klien memilih jam pengganti dari jadwal kosong Anda.",
+      onSelect: () => setDecisionModal({ booking, action: "reschedule" }),
+    },
+    {
+      label: "Tidak dapat menerima",
+      icon: XCircle,
+      tone: "danger",
+      separated: true,
+      hint: "Permintaan ditutup. Bila hanya berhalangan di jam ini, gunakan jadwal ulang.",
+      onSelect: () => setDecisionModal({ booking, action: "reject" }),
+    },
+  ];
 
   const handleDecisionSuccess = async (
     result: BookingDetailDto,
@@ -702,9 +751,25 @@ export default function KonselorPermintaanPage() {
                         <div className="min-w-0 flex-1 border-l border-gray-100 pl-3">
                           <div className="flex items-start justify-between gap-2">
                             <p className="truncate text-sm font-bold text-gray-900">{title}</p>
-                            <span className="shrink-0 text-sm font-bold tabular-nums text-[#064E3B]">
-                              {formatWitaTime(new Date(booking.starts_at))}
-                            </span>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <span className="text-sm font-bold tabular-nums text-[#064E3B]">
+                                {formatWitaTime(new Date(booking.starts_at))}
+                              </span>
+                              {booking.status === "waiting_confirmation" && (
+                                <button
+                                  type="button"
+                                  aria-label="Aksi lain"
+                                  aria-haspopup="dialog"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setActionSheetBookingId(booking.id);
+                                  }}
+                                  className="-my-1 -mr-1 flex h-8 w-8 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100"
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </button>
+                              )}
+                            </div>
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
                             <Badge weight="semibold" bordered className={badge.className}>
@@ -743,29 +808,17 @@ export default function KonselorPermintaanPage() {
                             </p>
                           )}
                           {booking.status === "waiting_confirmation" && (
-                            <div className="mt-2.5 grid grid-cols-[3fr_2fr] gap-2">
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setDecisionModal({ booking, action: "reject" });
-                                }}
-                                className="h-9 whitespace-nowrap rounded-xl border border-red-200 bg-white px-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
-                              >
-                                Tidak Dapat Menerima
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setDecisionModal({ booking, action: "approve" });
-                                }}
-                                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] text-xs font-semibold text-white transition hover:bg-[#053e2f]"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                Terima
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setDecisionModal({ booking, action: "approve" });
+                              }}
+                              className="mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] text-xs font-semibold text-white transition hover:bg-[#053e2f]"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              Terima
+                            </button>
                           )}
                           {booking.status === "confirmed" && (
                             <button
@@ -783,9 +836,20 @@ export default function KonselorPermintaanPage() {
                       </div>
                     </div>
 
-                    {/* ===== Tablet & desktop: kartu seperti sebelumnya ===== */}
+                    {/* ===== Tablet & desktop: klik kartu = Lihat Detail (pola Aktivitas) ===== */}
                     <div
-                      className="hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-xs transition hover:border-gray-300 sm:block"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedBookingId(booking.id)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setSelectedBookingId(booking.id);
+                        }
+                      }}
+                      aria-label={`Detail permintaan ${title}`}
+                      className="hidden cursor-pointer rounded-2xl border border-gray-200 bg-white p-5 shadow-xs transition hover:border-gray-300 hover:shadow-sm sm:block"
                     >
                       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                         <div className="flex items-start gap-4">
@@ -839,48 +903,41 @@ export default function KonselorPermintaanPage() {
                           </div>
                         </div>
 
+                        {/* Satu aksi utama sesuai status; aksi lain di menu ⋯. Klik kartu = Lihat Detail. */}
                         <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedBookingId(booking.id)}
-                            className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 sm:text-sm"
-                          >
-                            Lihat Detail
-                          </button>
-
-                          {booking.status === "waiting_confirmation" && (
+                          {booking.status === "waiting_confirmation" ? (
                             <>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setDecisionModal({ booking, action: "reject" })
-                                }
-                                className="rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 sm:text-sm"
-                              >
-                                <IconLabel icon={XCircle}>Tidak Dapat Menerima</IconLabel>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDecisionModal({ booking, action: "approve" })
-                                }
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setDecisionModal({ booking, action: "approve" });
+                                }}
                                 className="rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#053e2f] sm:text-sm"
                               >
                                 <IconLabel icon={Check}>Terima</IconLabel>
                               </button>
+                              <SessionActionMenu
+                                label="Aksi lain permintaan"
+                                items={requestMenuItems(booking)}
+                              />
                             </>
-                          )}
-
-                          {booking.status === "confirmed" && (
+                          ) : booking.status === "confirmed" ? (
                             <button
                               type="button"
-                              onClick={() =>
-                                setDecisionModal({ booking, action: "reschedule" })
-                              }
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setDecisionModal({ booking, action: "reschedule" });
+                              }}
                               className="rounded-xl border border-amber-300 bg-amber-50/70 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 sm:text-sm"
                             >
                               Minta Jadwal Ulang
                             </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#064E3B]">
+                              Lihat detail
+                              <ChevronRight className="h-4 w-4" />
+                            </span>
                           )}
                         </div>
                       </div>
@@ -985,6 +1042,58 @@ export default function KonselorPermintaanPage() {
               >
                 Terapkan
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== LAYAR KECIL: LEMBAR AKSI KARTU PERMINTAAN ==================== */}
+      {actionSheetBooking && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-[#0c2619]/45 sm:hidden"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActionSheetBookingId(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setActionSheetBookingId(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Aksi permintaan"
+            className="w-full rounded-t-3xl bg-white px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl"
+          >
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-gray-300" />
+            <p className="truncate text-base font-bold text-gray-900">
+              {formatBookingClientTitle(actionSheetBooking)}
+            </p>
+            <p className="text-xs text-gray-500">
+              {formatIsoDateId(actionSheetBooking.starts_at)} ·{" "}
+              {formatIsoTimeRangeWita(actionSheetBooking.starts_at, actionSheetBooking.ends_at)}
+            </p>
+            <div className="mt-3 divide-y divide-gray-100">
+              {requestMenuItems(actionSheetBooking).map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => {
+                    setActionSheetBookingId(null);
+                    item.onSelect();
+                  }}
+                  className={`flex w-full items-start gap-3 py-3 text-left text-sm font-semibold ${SHEET_TONE[item.tone ?? "default"]}`}
+                >
+                  {item.icon && <item.icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />}
+                  <span className="min-w-0">
+                    {item.label}
+                    {item.hint && (
+                      <span className="mt-0.5 block text-[11px] font-normal leading-snug text-gray-500">
+                        {item.hint}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
         </div>

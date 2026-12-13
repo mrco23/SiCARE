@@ -218,8 +218,11 @@ export function BookingDecisionModal({
           ) : action === "reschedule" ? (
             <div>
               <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                Sesi ini tidak jadi berlangsung pada jam ini. Klien memilih jam pengganti dari
-                ketersediaan Anda sebelum jadwal semula tiba. Form awal, data peserta, dan consent
+                {booking.status === "waiting_confirmation"
+                  ? "Permintaan ini tidak dapat dilayani pada jam yang diajukan."
+                  : "Sesi ini tidak jadi berlangsung pada jam ini."}{" "}
+                Klien memilih jam pengganti dari ketersediaan Anda sebelum jadwal semula tiba, lalu
+                permintaan kembali menunggu konfirmasi Anda. Form awal, data peserta, dan consent
                 tetap dipakai. Pastikan Anda sudah membuka jadwal kosong di halaman Jadwal.
               </p>
               <label
