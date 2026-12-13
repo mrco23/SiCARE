@@ -4,8 +4,10 @@ import { Link } from "react-router-dom";
 import {
   PageContainer,
   PageHeader,
+  Pagination,
   SelectMenu,
   SkeletonList,
+  usePagination,
   type SelectMenuOption,
 } from "../../components/shared";
 import { adminApi } from "../../lib/adminApi";
@@ -22,6 +24,9 @@ import {
 
 type EntityFilter = "all" | AdminActivityDto["entity_type"];
 type TimeFilter = "all" | "today" | "7d" | "30d";
+
+/** Jumlah baris log aktivitas per halaman. */
+const ACTIVITY_PAGE_SIZE = 10;
 
 const TIME_FILTER_OPTIONS: SelectMenuOption<TimeFilter>[] = [
   { value: "all", label: "Semua waktu" },
@@ -258,6 +263,11 @@ export default function AdminActivityPage() {
       return true;
     });
   }, [items, entityFilter, statusFilter, timeFilter, query, referenceTime]);
+  const activityPage = usePagination(
+    filteredRows,
+    ACTIVITY_PAGE_SIZE,
+    `${entityFilter}|${statusFilter}|${timeFilter}|${query.trim().toLowerCase()}`,
+  );
 
   return (
     <PageContainer role="admin">
@@ -419,8 +429,9 @@ export default function AdminActivityPage() {
         {loading ? (
           <SkeletonList bare rows={6} label="Memuat log aktivitas dari server..." />
         ) : filteredRows.length > 0 ? (
+          <>
           <div className="divide-y divide-slate-100">
-            {filteredRows.map((item) => {
+            {activityPage.visible.map((item) => {
               const meta = ENTITY_META[item.entity_type];
               const statusInfo = STATUS_LABELS[item.status] ?? {
                 label: item.status,
@@ -476,6 +487,16 @@ export default function AdminActivityPage() {
               );
             })}
           </div>
+          <Pagination
+            page={activityPage.page}
+            pageCount={activityPage.pageCount}
+            total={activityPage.total}
+            from={activityPage.from}
+            to={activityPage.to}
+            onPageChange={activityPage.setPage}
+            noun="aktivitas"
+          />
+          </>
         ) : (
           <div className="py-16 text-center text-slate-400">
             <Activity className="mx-auto mb-2 h-8 w-8" />

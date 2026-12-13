@@ -20,10 +20,12 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  LoadMoreButton,
   PageContainer,
   PageHeader,
   SelectMenu,
   SkeletonList,
+  useLoadMore,
   useToast,
   type SelectMenuOption,
 } from "../../components/shared";
@@ -70,6 +72,9 @@ function witaDateParts(iso: string) {
 type StatusTab = "waiting_confirmation" | "reschedule_requested" | "confirmed" | "closed" | "all";
 type TypeFilter = "Semua" | "Individu" | "Kelompok";
 type SortOrder = "terlama" | "terbaru";
+
+/** Jumlah permintaan yang dirender sebelum tombol "Muat lebih banyak" muncul. */
+const BOOKING_PAGE_SIZE = 10;
 
 const SORT_OPTIONS: SelectMenuOption<SortOrder>[] = [
   { value: "terlama", label: "Terlama (Prioritas Antrean)" },
@@ -259,6 +264,12 @@ export default function KonselorPermintaanPage() {
         return sortOrder === "terlama" ? timeA - timeB : timeB - timeA;
       });
   }, [bookings, searchQuery, sortOrder, statusTab, typeFilter]);
+
+  const bookingPage = useLoadMore(
+    filteredBookings,
+    BOOKING_PAGE_SIZE,
+    `${statusTab}|${typeFilter}|${sortOrder}|${searchQuery.trim().toLowerCase()}`,
+  );
 
   const selectedBooking = useMemo(
     () => bookings.find((b) => b.id === selectedBookingId) ?? null,
@@ -714,7 +725,7 @@ export default function KonselorPermintaanPage() {
               </div>
             ) : (
               <div className="space-y-2 sm:space-y-3">
-                {filteredBookings.map((booking) => {
+                {bookingPage.visible.map((booking) => {
                   const title = formatBookingClientTitle(booking);
                   const repName = formatBookingRepresentative(booking);
                   const badge = getStatusBadge(booking.status, booking.expired_reason);
@@ -945,6 +956,12 @@ export default function KonselorPermintaanPage() {
                     </Fragment>
                   );
                 })}
+                <LoadMoreButton
+                  remaining={bookingPage.remaining}
+                  nextCount={bookingPage.nextCount}
+                  onClick={bookingPage.loadMore}
+                  noun="permintaan"
+                />
               </div>
             )}
           </>

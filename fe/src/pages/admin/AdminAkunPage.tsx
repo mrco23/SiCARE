@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   PageContainer,
   PageHeader,
+  Pagination,
   SelectMenu,
   SkeletonTable,
+  usePagination,
   useToast,
   type SelectMenuOption,
 } from "../../components/shared";
@@ -49,6 +51,9 @@ import {
 
 type Tab = AdminAccountTab;
 type StatusFilter = "all" | AccountStatusApi;
+
+/** Jumlah baris akun per halaman tabel. */
+const ACCOUNT_PAGE_SIZE = 10;
 
 const STATUS_FILTER_OPTIONS: SelectMenuOption<StatusFilter>[] = [
   { value: "all", label: "Semua status" },
@@ -307,6 +312,11 @@ export default function AdminAkunPage() {
       )
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [accounts, tab, statusFilter, query]);
+  const accountPage = usePagination(
+    rows,
+    ACCOUNT_PAGE_SIZE,
+    `${tab}|${statusFilter}|${query.trim().toLowerCase()}`,
+  );
 
   /* ===== MODAL ===== */
   const openAdd = () => {
@@ -549,6 +559,7 @@ export default function AdminAkunPage() {
         {loading ? (
           <SkeletonTable bare rows={6} columns={5} label="Memuat daftar akun dari server..." />
         ) : rows.length > 0 ? (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -562,7 +573,7 @@ export default function AdminAkunPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((a) => {
+                {accountPage.visible.map((a) => {
                   const isBusy = busyId === a.id;
                   const isSelf = a.id === currentUser?.id;
                   return (
@@ -664,6 +675,16 @@ export default function AdminAkunPage() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={accountPage.page}
+            pageCount={accountPage.pageCount}
+            total={accountPage.total}
+            from={accountPage.from}
+            to={accountPage.to}
+            onPageChange={accountPage.setPage}
+            noun="akun"
+          />
+          </>
         ) : (
           <div className="py-16 text-center text-slate-400">
             <User className="mx-auto mb-2 h-8 w-8" />

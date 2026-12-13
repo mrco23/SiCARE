@@ -22,8 +22,10 @@ import {
 } from "lucide-react";
 import {
   PageContainer,
+  LoadMoreButton,
   PageHeader,
   SkeletonList,
+  useLoadMore,
   useToast,
 } from "../../components/shared";
 import {
@@ -81,6 +83,9 @@ function consentBlockReason(
 
 type ActivityTab = "active" | "today" | "upcoming" | "finished";
 type TypeFilter = "Semua" | "Individu" | "Kelompok";
+
+/** Jumlah sesi yang dirender sebelum tombol "Muat lebih banyak" muncul. */
+const SESSION_PAGE_SIZE = 10;
 
 function getSessionStatusBadge(status: SessionStatusApi) {
   switch (status) {
@@ -478,6 +483,12 @@ export default function KonselorAktivitasPage() {
         return activeTab === "finished" ? timeB - timeA : timeA - timeB;
       });
   }, [activeTab, bookingMap, searchQuery, sessions, todayKey, typeFilter]);
+
+  const sessionPage = useLoadMore(
+    filteredSessions,
+    SESSION_PAGE_SIZE,
+    `${activeTab}|${typeFilter}|${searchQuery.trim().toLowerCase()}`,
+  );
 
   const selectedSession = useMemo(
     () => sessions.find((s) => s.id === selectedSessionId) ?? null,
@@ -995,7 +1006,7 @@ export default function KonselorAktivitasPage() {
               </div>
             ) : (
               <div className="space-y-2 sm:space-y-3">
-                {filteredSessions.map((session, index) => {
+                {sessionPage.visible.map((session, index) => {
                   const booking = bookingMap.get(session.booking_id);
                   const title = formatBookingClientTitle(booking);
                   const badge = getSessionStatusBadge(session.status);
@@ -1004,7 +1015,7 @@ export default function KonselorAktivitasPage() {
                   const blockReason = isScheduled ? startBlockReason(session) : null;
                   const dayKey = toLocalDateKey(session.starts_at);
                   const showDayHeader =
-                    index === 0 || toLocalDateKey(filteredSessions[index - 1].starts_at) !== dayKey;
+                    index === 0 || toLocalDateKey(sessionPage.visible[index - 1].starts_at) !== dayKey;
                   const openTransition = (targetStatus: "ongoing" | "completed") => {
                     setTransitionError(null);
                     setTransitionDialog({ session, targetStatus });
@@ -1251,6 +1262,12 @@ export default function KonselorAktivitasPage() {
                     </Fragment>
                   );
                 })}
+                <LoadMoreButton
+                  remaining={sessionPage.remaining}
+                  nextCount={sessionPage.nextCount}
+                  onClick={sessionPage.loadMore}
+                  noun="sesi"
+                />
               </div>
             )}
           </>

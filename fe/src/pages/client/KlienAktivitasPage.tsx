@@ -1,7 +1,9 @@
 import Badge from "../../components/shared/Badge";
 import IconLabel from "../../components/shared/IconLabel";
 import {
+  LoadMoreButton,
   SkeletonList,
+  useLoadMore,
   useToast,
 } from "../../components/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -182,6 +184,8 @@ const statusOf = (session: Session, now: number): SessionStatus => {
 };
 
 const MISSED_VISIBLE_DAYS = 14;
+/** Jumlah kartu per seksi aktivitas yang dirender sebelum tombol "Muat lebih banyak" muncul. */
+const ACTIVITY_PAGE_SIZE = 5;
 
 /**
  * "Ajukan jadwal baru" (konselor sama, form awal dipakai lagi). Server memeriksa ulang status,
@@ -635,6 +639,12 @@ export default function KlienAktivitasPage() {
         .sort((a, b) => b.end.getTime() - a.end.getTime()),
     [sessions, now],
   );
+
+  const rebookPage = useLoadMore(rebookItems, ACTIVITY_PAGE_SIZE);
+  const missedPage = useLoadMore(missed, ACTIVITY_PAGE_SIZE);
+  const expiredPage = useLoadMore(expiredRequests, ACTIVITY_PAGE_SIZE);
+  const feedbackPage = useLoadMore(pendingFeedback, ACTIVITY_PAGE_SIZE);
+  const upcomingPage = useLoadMore(upcoming, ACTIVITY_PAGE_SIZE);
 
   const weekCount = upcoming.filter(
     (session) => session.start.getTime() - now <= 7 * 86_400_000,
@@ -1553,7 +1563,14 @@ export default function KlienAktivitasPage() {
               tone="amber"
             />
           </div>
-          <div className="space-y-3">{rebookItems.map(renderRebookCard)}</div>
+          <div className="space-y-3">{rebookPage.visible.map(renderRebookCard)}</div>
+          <LoadMoreButton
+            remaining={rebookPage.remaining}
+            nextCount={rebookPage.nextCount}
+            onClick={rebookPage.loadMore}
+            noun="permintaan"
+            className="pt-1"
+          />
         </section>
       )}
 
@@ -1569,7 +1586,14 @@ export default function KlienAktivitasPage() {
               count={missed.length}
             />
           </div>
-          <div className="space-y-3">{missed.map(renderMissedCard)}</div>
+          <div className="space-y-3">{missedPage.visible.map(renderMissedCard)}</div>
+          <LoadMoreButton
+            remaining={missedPage.remaining}
+            nextCount={missedPage.nextCount}
+            onClick={missedPage.loadMore}
+            noun="sesi"
+            className="pt-1"
+          />
         </section>
       )}
 
@@ -1585,7 +1609,14 @@ export default function KlienAktivitasPage() {
               count={expiredRequests.length}
             />
           </div>
-          <div className="space-y-3">{expiredRequests.map(renderMissedCard)}</div>
+          <div className="space-y-3">{expiredPage.visible.map(renderMissedCard)}</div>
+          <LoadMoreButton
+            remaining={expiredPage.remaining}
+            nextCount={expiredPage.nextCount}
+            onClick={expiredPage.loadMore}
+            noun="permintaan"
+            className="pt-1"
+          />
         </section>
       )}
 
@@ -1603,8 +1634,15 @@ export default function KlienAktivitasPage() {
             />
           </div>
           <div className="space-y-3">
-            {pendingFeedback.map(renderFeedbackCard)}
+            {feedbackPage.visible.map(renderFeedbackCard)}
           </div>
+          <LoadMoreButton
+            remaining={feedbackPage.remaining}
+            nextCount={feedbackPage.nextCount}
+            onClick={feedbackPage.loadMore}
+            noun="sesi"
+            className="pt-1"
+          />
         </section>
       )}
 
@@ -1621,9 +1659,16 @@ export default function KlienAktivitasPage() {
           <SkeletonList rows={3} label="Memuat aktivitas konseling..." />
         ) : upcoming.length > 0 ? (
           <div className="space-y-3">
-            {upcoming.map((session, index) =>
+            {upcomingPage.visible.map((session, index) =>
               renderUpcomingCard(session, index === 0),
             )}
+            <LoadMoreButton
+              remaining={upcomingPage.remaining}
+              nextCount={upcomingPage.nextCount}
+              onClick={upcomingPage.loadMore}
+              noun="sesi"
+              className="pt-1"
+            />
           </div>
         ) : (
           <div className="rounded-3xl border border-dashed border-gray-300 bg-white p-8 text-center">

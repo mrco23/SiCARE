@@ -3759,3 +3759,27 @@ Menyusun Architectural Decision Record (ADR) dan dokumen evaluasi mendalam (*Spi
   - 375 px: ⋯ membuka lembar aksi tanpa membuka detail, ketuk latar menutupnya, dan item jadwal ulang membuka modal dengan teks status menunggu. Kartu tidak melebar. Lebar dokumen 391 px berasal dari bar tab sticky `-mx-4` yang bergantung pada padding layout; halaman uji tidak memakai layout.
   - NOT RUN: login konselor asli + backend, transisi `waiting_confirmation → reschedule_requested` di database dan notifikasi klien (in-app/WhatsApp) untuk jalur ini, pemilihan jam pengganti oleh klien untuk permintaan tanpa sesi, Firefox/Safari.
 - **Risiko:** teks notifikasi in-app ("Konselor meminta penjadwalan ulang. Pilih jadwal pengganti …") dan template WhatsApp "Permintaan Jadwal Ulang" (`be/src/templates/whatsapp/index.js`) bersifat umum, sehingga sesuai juga untuk permintaan yang belum dikonfirmasi (dibaca dari kode, belum diuji kirim). Header halaman detail dan Beranda konselor belum memiliki "Minta Jadwal Ulang" untuk status menunggu.
+
+## 2026-12-14 — "Muat lebih banyak" di daftar booking dan sesi
+
+- **Latar:** daftar booking/sesi merender seluruh data hasil `fetchAllPages` (hingga 5.000 baris) tanpa batas tampilan.
+- **Perubahan:**
+  - Baru: `fe/src/components/shared/useLoadMore.ts` (membatasi item yang dirender, menambah per `pageSize`, reset saat `resetKey` berubah) dan `fe/src/components/shared/LoadMoreButton.tsx` (tombol + keterangan "N lagi · M akan ditambahkan"; tersembunyi bila tidak ada sisa). Diekspor dari `components/shared/index.ts`.
+  - `KonselorAktivitasPage`: 10 sesi, reset saat tab/tipe/pencarian berubah; header tanggal tetap dihitung dari item yang tampil.
+  - `KonselorPermintaanPage`: 10 permintaan, reset saat tab/tipe/urutan/pencarian berubah; urutan permintaan mendesak di atas tidak berubah.
+  - `KonselorRiwayatPage`: 12 kartu klien (teks "Menampilkan X dari Y klien" bila terpotong), 10 sesi per klien.
+  - `KlienRiwayatPage`: 10 riwayat, reset saat periode/filter/pencarian berubah.
+  - `KlienAktivitasPage`: 5 kartu per seksi untuk Perlu jadwal baru, Terlewat, Kedaluwarsa, Menunggu penilaian, Sesi mendatang. "Sedang berlangsung" tidak dibatasi.
+  - Backend dan pengambilan data tidak berubah (paging di sisi klien saja).
+- **Pemeriksaan:** `fe` `npm run build` (termasuk `tsc -b`) PASS; eslint pada 7 file terkait PASS. FE tidak memiliki skrip test. Browser NOT RUN: halaman membutuhkan login akun nyata.
+- **Risiko:** data tetap diunduh penuh; untuk volume besar, paging server (`limit`/`offset` per klik) masih diperlukan. Tombol berada di bawah daftar sehingga item penting (mis. menunggu penilaian) bisa tersembunyi bila lebih dari 5.
+
+## 2026-12-14 — Pagination bernomor di tabel admin
+
+- **Perubahan:**
+  - Baru: `fe/src/components/shared/usePagination.ts` (halaman di sisi klien, reset ke 1 saat `resetKey` berubah, dijepit ke halaman terakhir bila data menyusut) dan `fe/src/components/shared/Pagination.tsx` (« 1 2 3 … N », keterangan "Menampilkan X–Y dari N", tersembunyi bila hanya 1 halaman). Diekspor dari `components/shared/index.ts`.
+  - 10 baris per halaman: `AdminAkunPage`, `AdminAktivitasPage`, `AdminPeriodePage`, `FeedbackModerationView` (dipakai `/admin/feedback` dan Kepala LMI).
+  - `AdminKonselingPage`: tabel Daftar Konseling memakai pagination bernomor 10 baris, menggantikan "Muat lebih banyak" 20 baris; state `limit` dan reset manualnya dihapus, reset kini lewat `resetKey` (tab, periode, semester, label rentang).
+  - `KonselorRiwayatPage`: `CLIENT_PAGE_SIZE` 12 → 10. `KlienRiwayatPage` sudah 10.
+- **Pemeriksaan:** `fe` `npm run build` (termasuk `tsc -b`) PASS; `npm run lint` PASS. Browser NOT RUN: halaman membutuhkan login akun nyata.
+- **Risiko:** Log aktivitas hanya mengambil 50 entri dari API (`adminApi.listActivity(50)`), jadi pagination maksimal 5 halaman. Data lain tetap diambil penuh lalu dipotong di klien.

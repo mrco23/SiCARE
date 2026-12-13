@@ -5,8 +5,10 @@ import {
   PageContainer,
   PageHeader,
   AcademicPeriodFilter,
+  Pagination,
   SelectMenu,
   Skeleton,
+  usePagination,
   useToast,
   type SelectMenuOption,
 } from "../shared";
@@ -68,6 +70,9 @@ export interface FeedbackViewSource {
 
 type SortKey = FeedbackSortKey;
 type StatusFilter = FeedbackStatusFilter;
+
+/** Jumlah feedback per halaman daftar moderasi. */
+const FEEDBACK_PAGE_SIZE = 10;
 
 const SORT_OPTIONS: SelectMenuOption<SortKey>[] = [
   { value: "new", label: "Terbaru" },
@@ -408,6 +413,11 @@ export default function FeedbackModerationView({
         sort,
       }),
     [base, star, query, sort, statusFilter],
+  );
+  const feedbackPage = usePagination(
+    rows,
+    FEEDBACK_PAGE_SIZE,
+    `${selectedId}|${psikolog}|${statusFilter}|${star}|${sort}|${query.trim().toLowerCase()}`,
   );
 
   const toggleStar = (n: number) => setStar((prev) => (prev === n ? 0 : n));
@@ -776,8 +786,9 @@ export default function FeedbackModerationView({
         {loading ? (
           <FeedbackRowsSkeleton rows={5} readOnly={readOnly} />
         ) : rows.length > 0 ? (
+          <>
           <div className="divide-y divide-slate-100">
-            {rows.map((f) => {
+            {feedbackPage.visible.map((f) => {
               const isPending = f.status === FEEDBACK_MODERATION_STATUS.PENDING;
               const isDisabled =
                 f.status === FEEDBACK_MODERATION_STATUS.DISABLED;
@@ -896,6 +907,16 @@ export default function FeedbackModerationView({
               );
             })}
           </div>
+          <Pagination
+            page={feedbackPage.page}
+            pageCount={feedbackPage.pageCount}
+            total={feedbackPage.total}
+            from={feedbackPage.from}
+            to={feedbackPage.to}
+            onPageChange={feedbackPage.setPage}
+            noun="feedback"
+          />
+          </>
         ) : (
           <div className="flex flex-col items-center py-16 text-center text-slate-400">
             <Meh className="mb-2 h-8 w-8" />

@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   PageContainer,
   PageHeader,
+  Pagination,
   SelectMenu,
   SkeletonTable,
+  usePagination,
   useToast,
   type SelectMenuOption,
 } from "../../components/shared";
@@ -39,6 +41,9 @@ import {
 
 /* ========================= TIPE & DATA ========================= */
 type ManagedPeriod = AcademicPeriod;
+
+/** Jumlah baris periode per halaman tabel. */
+const PERIOD_PAGE_SIZE = 10;
 type PeriodDraft = {
   ta: string;
   sem: Semester;
@@ -222,6 +227,7 @@ export default function AdminPeriodePage() {
     () => [...periods].sort((a, b) => b.start.localeCompare(a.start)), // terbaru di atas
     [periods],
   );
+  const periodPage = usePagination(rows, PERIOD_PAGE_SIZE);
 
   const yearOptions = useMemo(() => {
     const y = +today.slice(0, 4);
@@ -442,6 +448,7 @@ export default function AdminPeriodePage() {
         {loading ? (
           <SkeletonTable bare rows={4} columns={5} label="Memuat periode akademik dari server..." className="mt-6 border-t border-slate-100" />
         ) : rows.length > 0 ? (
+          <>
           <div className="mt-6 overflow-x-auto border-t border-slate-100">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -455,7 +462,7 @@ export default function AdminPeriodePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((p) => {
+                {periodPage.visible.map((p) => {
                   const st = periodStatus(p, today);
                   return (
                     <tr
@@ -495,6 +502,16 @@ export default function AdminPeriodePage() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={periodPage.page}
+            pageCount={periodPage.pageCount}
+            total={periodPage.total}
+            from={periodPage.from}
+            to={periodPage.to}
+            onPageChange={periodPage.setPage}
+            noun="periode"
+          />
+          </>
         ) : (
           <div className="mt-6 border-t border-slate-100 py-14 text-center text-slate-400">
             <Calendar className="mx-auto mb-2 h-8 w-8" />

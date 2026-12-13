@@ -6,7 +6,9 @@ import {
   PageContainer,
   PageHeader,
   AcademicPeriodFilter,
+  Pagination,
   SkeletonTable,
+  usePagination,
 } from "../../components/shared";
 import { adminApi } from "../../lib/adminApi";
 import { getPublicCounselors } from "../../lib/publicApi";
@@ -79,7 +81,8 @@ interface MonitoringItem {
   createdAt: Date;
 }
 
-const PAGE_SIZE = 20;
+/** Jumlah baris sesi per halaman tabel Daftar Konseling. */
+const PAGE_SIZE = 10;
 const DAY = 864e5;
 
 const PERIOD_OPTS: [PeriodKey, string][] = [
@@ -660,7 +663,6 @@ export default function AdminKonselingPage() {
   });
   const [semId, setSemId] = useState<string | null>(null);
   const [tbl, setTbl] = useState<TblKey>("semua");
-  const [limit, setLimit] = useState(PAGE_SIZE);
   const [openId, setOpenId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -831,17 +833,14 @@ export default function AdminKonselingPage() {
 
   function handlePeriodChange(p: PeriodKey) {
     setPeriod(p);
-    setLimit(PAGE_SIZE);
   }
 
   function handleSemIdChange(id: string) {
     setSemId(id);
-    setLimit(PAGE_SIZE);
   }
 
   function handleTblChange(t: TblKey) {
     setTbl(t);
-    setLimit(PAGE_SIZE);
   }
 
   const semIdx = periods.findIndex((p) => p.id === semId);
@@ -849,7 +848,6 @@ export default function AdminKonselingPage() {
   const canNext = period === "semester" ? semIdx < periods.length - 1 : true;
 
   function step(dir: -1 | 1) {
-    setLimit(PAGE_SIZE);
     if (period === "semester") {
       const next = periods[semIdx + dir];
       if (next) setSemId(next.id);
@@ -880,8 +878,8 @@ export default function AdminKonselingPage() {
       (tbl === "kelompok" && s.type === "kelompok") ||
       (tbl === "dibatalkan" && s.outcome === "cancelled"),
   );
-  const shown = rows.slice(0, limit);
-  const remaining = rows.length - shown.length;
+  // Halaman kembali ke 1 saat periode, rentang tanggal, atau tab tabel berubah.
+  const sessionPage = usePagination(rows, PAGE_SIZE, `${tbl}|${period}|${semId ?? ""}|${label}`);
 
   /* ----- drawer ----- */
   const sesi = allItems.find((s) => s.id === openId) ?? null;
@@ -996,7 +994,7 @@ export default function AdminKonselingPage() {
             </h3>
             <p className="text-xs text-slate-400">
               {view === "daftar"
-                ? `Menampilkan ${shown.length} dari ${rows.length} sesi pada periode ini`
+                ? `${rows.length} sesi pada periode ini`
                 : "Layanan konselor pada periode yang dipilih"}
             </p>
           </div>
@@ -1029,7 +1027,7 @@ export default function AdminKonselingPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {shown.map((s) => (
+                  {sessionPage.visible.map((s) => (
                     <tr
                       key={s.id}
                       onClick={() => openDrawer(s.id)}
@@ -1107,21 +1105,15 @@ export default function AdminKonselingPage() {
               </div>
             )}
 
-            {remaining > 0 && (
-              <div className="flex flex-col items-center gap-2 border-t border-slate-100 p-4">
-                <button
-                  type="button"
-                  onClick={() => setLimit((l) => l + PAGE_SIZE)}
-                  className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-brand-accent/50 hover:bg-[#f6fcf8]"
-                >
-                  Muat lebih banyak
-                </button>
-                <p className="text-[11px] text-slate-400">
-                  {remaining} sesi lagi · {Math.min(PAGE_SIZE, remaining)} akan
-                  ditambahkan
-                </p>
-              </div>
-            )}
+            <Pagination
+              page={sessionPage.page}
+              pageCount={sessionPage.pageCount}
+              total={sessionPage.total}
+              from={sessionPage.from}
+              to={sessionPage.to}
+              onPageChange={sessionPage.setPage}
+              noun="sesi"
+            />
           </>
         ) : (
           <CounselorPanel

@@ -14,9 +14,11 @@ import {
 } from "lucide-react";
 import {
   AcademicPeriodFilter,
+  LoadMoreButton,
   PageContainer,
   PageHeader,
   SelectMenu,
+  useLoadMore,
   type SelectMenuOption,
 } from "../../components/shared";
 import {
@@ -122,6 +124,8 @@ const moderationLabels: Record<FeedbackModerationStatusApi, string> = {
 };
 
 const MAX_COMMENT_LENGTH = 5000;
+/** Jumlah riwayat yang dirender sebelum tombol "Muat lebih banyak" muncul. */
+const HISTORY_PAGE_SIZE = 10;
 const RATING_OPTIONS: SelectMenuOption[] = [5, 4, 3, 2, 1].map((value) => ({
   value: String(value),
   label: `${value} / 5`,
@@ -409,6 +413,11 @@ export default function KlienRiwayatPage() {
   const filtered = useMemo(
     () => baseItems.filter((item) => matchesFilter(item, filter)),
     [baseItems, filter, matchesFilter],
+  );
+  const historyPage = useLoadMore(
+    filtered,
+    HISTORY_PAGE_SIZE,
+    `${periodId}|${filter.service}|${filter.status}|${query.trim().toLowerCase()}`,
   );
 
   const activeFilterCount =
@@ -933,7 +942,7 @@ export default function KlienRiwayatPage() {
 
       {!loading && filtered.length > 0 && (
         <ul className="mt-5 space-y-3">
-          {filtered.map((item) => (
+          {historyPage.visible.map((item) => (
             <li key={item.booking.id}>
               <button
                 type="button"
@@ -973,6 +982,14 @@ export default function KlienRiwayatPage() {
             </li>
           ))}
         </ul>
+      )}
+      {!loading && (
+        <LoadMoreButton
+          remaining={historyPage.remaining}
+          nextCount={historyPage.nextCount}
+          onClick={historyPage.loadMore}
+          noun="riwayat"
+        />
       )}
 
       {!loading && filtered.length === 0 && (

@@ -1,9 +1,11 @@
 import Badge from "../../components/shared/Badge";
 import IconLabel from "../../components/shared/IconLabel";
 import {
+  LoadMoreButton,
   PageContainer,
   PageHeader,
   SelectMenu,
+  useLoadMore,
   useToast,
   type SelectMenuOption,
 } from "../../components/shared";
@@ -99,6 +101,11 @@ export interface Client {
 }
 
 type NoteTab = "konselor" | "klien" | "tindak";
+
+/** Jumlah kartu klien (level 1) yang dirender sebelum tombol "Muat lebih banyak" muncul. */
+const CLIENT_PAGE_SIZE = 10;
+/** Jumlah sesi per klien (level 2) yang dirender sebelum tombol "Muat lebih banyak" muncul. */
+const DETAIL_SESSION_PAGE_SIZE = 10;
 
 const PERIOD_OPTIONS: [PeriodKey, string][] = [
   ["hari", "Hari"],
@@ -988,6 +995,17 @@ export default function KonselorRiwayatPage() {
       );
   }, [selected, format, range, timeSort]);
 
+  const clientPage = useLoadMore(
+    rows,
+    CLIENT_PAGE_SIZE,
+    `${format}|${label}|${query.trim().toLowerCase()}`,
+  );
+  const detailPage = useLoadMore(
+    detailSessions,
+    DETAIL_SESSION_PAGE_SIZE,
+    `${selectedId ?? ""}|${format}|${label}|${timeSort}`,
+  );
+
   const lastDate =
     detailSessions
       .map((s) => s.date)
@@ -1287,11 +1305,15 @@ export default function KonselorRiwayatPage() {
               {!loadingHistory && allClients.length > 0 && (
                 <>
                   <p className="mt-4 text-xs text-gray-500">
-                    Menampilkan {rows.length} klien · {format} · {label}
+                    Menampilkan{" "}
+                    {clientPage.remaining > 0
+                      ? `${clientPage.visible.length} dari ${rows.length}`
+                      : rows.length}{" "}
+                    klien · {format} · {label}
                   </p>
 
                   <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {rows.map(({ client, count, latest }) => (
+                    {clientPage.visible.map(({ client, count, latest }) => (
                       <li key={client.id}>
                         <button
                           type="button"
@@ -1325,6 +1347,12 @@ export default function KonselorRiwayatPage() {
                       </li>
                     ))}
                   </ul>
+                  <LoadMoreButton
+                    remaining={clientPage.remaining}
+                    nextCount={clientPage.nextCount}
+                    onClick={clientPage.loadMore}
+                    noun="klien"
+                  />
 
                   {rows.length === 0 && (
                     <div className="mt-5 rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
@@ -1420,7 +1448,7 @@ export default function KonselorRiwayatPage() {
                 </p>
               ) : (
                 <ol className="relative mt-4 space-y-4 border-l-2 border-gray-200 pl-5 sm:pl-7">
-                  {detailSessions.map((s) => (
+                  {detailPage.visible.map((s) => (
                     <li key={s.uid} className="relative">
                       <span className="absolute -left-[27px] top-5 h-3 w-3 rounded-full border-2 border-white bg-[#36c08f] sm:-left-[35px]" />
                       <div className="rounded-2xl border border-gray-200 bg-white p-5">
@@ -1468,6 +1496,12 @@ export default function KonselorRiwayatPage() {
                   ))}
                 </ol>
               )}
+              <LoadMoreButton
+                remaining={detailPage.remaining}
+                nextCount={detailPage.nextCount}
+                onClick={detailPage.loadMore}
+                noun="sesi"
+              />
             </>
           )}
         </div>
